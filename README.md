@@ -18,9 +18,9 @@ where it is technical information: the API endpoint and the description. The
 project is unaffiliated with the service and its terms apply to the use of the
 API.
 
-![Main](https://github.com/smartlegionlab/smart-limit-monitor-py/blob/master/static/images/smart-limit-monitor-py.png)
+![Main](https://github.com/smartlegionlab/smart-limit-monitor-py/blob/master/data/images/smart-limit-monitor-py.png)
 
-![History](https://github.com/smartlegionlab/smart-limit-monitor-py/blob/master/static/images/screenshot.png)
+![History](https://github.com/smartlegionlab/smart-limit-monitor-py/blob/master/data/images/screenshot.png)
 
 
 ## Requirements
