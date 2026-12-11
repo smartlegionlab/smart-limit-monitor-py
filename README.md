@@ -1,5 +1,6 @@
 # Smart Limit Monitor
 
+[![Website](https://img.shields.io/badge/website-smartlegion.github.io-blue)](https://smartlegion.github.io/projects/smart-limit-monitor-py.html)
 [![Release](https://img.shields.io/github/v/release/smartlegionlab/smart-limit-monitor-py)](https://github.com/smartlegionlab/smart-limit-monitor-py/releases)
 [![Stars](https://img.shields.io/github/stars/smartlegionlab/smart-limit-monitor-py?style=flat)](https://github.com/smartlegionlab/smart-limit-monitor-py/stargazers)
 [![Forks](https://img.shields.io/github/forks/smartlegionlab/smart-limit-monitor-py?style=flat)](https://github.com/smartlegionlab/smart-limit-monitor-py/forks)

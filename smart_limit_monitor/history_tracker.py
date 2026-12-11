@@ -1,3 +1,6 @@
+# Copyright (c) 2026, Alexander Suvorov. All rights reserved.
+# License: BSD 3-Clause, see LICENSE file.
+
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional

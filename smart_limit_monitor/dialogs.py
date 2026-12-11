@@ -1,3 +1,6 @@
+# Copyright (c) 2026, Alexander Suvorov. All rights reserved.
+# License: BSD 3-Clause, see LICENSE file.
+
 import html
 import re
 
@@ -20,6 +23,7 @@ from .meta import (
     __license__,
     __license_url__,
     __repo_url__,
+    __site_url__,
     app_version,
 )
 from .theme import ModernStyle, ThemeManager
@@ -276,6 +280,13 @@ class AboutContent:
                 <td style="color: {c['fg_medium']};">Repository</td>
                 <td style="color: {c['fg_light']};">{html.escape(__repo_url__)}</td>
             </tr>
+            <tr>
+                <td style="color: {c['fg_medium']};">Website</td>
+                <td style="color: {c['fg_light']};">
+                    <a href="{html.escape(__site_url__)}"
+                       style="color: {c['selection']};">{html.escape(__site_url__)}</a>
+                </td>
+            </tr>
         </table>
         <h2 style="color: {c['accent_green']}; font-size: 15px;">Author</h2>
         <p style="color: {c['fg_light']};">{author}</p>
@@ -346,6 +357,7 @@ def about_dialog(parent: QWidget = None) -> DocumentDialog:
         f"About {__app_name__}",
         AboutContent().about_html(),
         [
+            ("Website", __site_url__),
             ("Repository", __repo_url__),
             ("Author", __author_url__),
             ("License", __license_url__),
@@ -358,6 +370,6 @@ def help_dialog(parent: QWidget = None) -> DocumentDialog:
     return DocumentDialog(
         f"{__app_name__} Help",
         HelpContent().help_html(),
-        [("Repository", __repo_url__)],
+        [("Website", __site_url__), ("Repository", __repo_url__)],
         parent,
     )

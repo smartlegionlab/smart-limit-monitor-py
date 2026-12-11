@@ -1,3 +1,6 @@
+# Copyright (c) 2026, Alexander Suvorov. All rights reserved.
+# License: BSD 3-Clause, see LICENSE file.
+
 import time
 
 from smart_limit_monitor.api_client import ApiError, KeyInfo
