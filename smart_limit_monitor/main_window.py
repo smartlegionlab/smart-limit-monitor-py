@@ -1,7 +1,6 @@
 # Copyright (c) 2026, Alexander Suvorov. All rights reserved.
 # License: BSD 3-Clause, see LICENSE file.
 
-import html
 import math
 from typing import Optional
 
@@ -20,6 +19,7 @@ from PyQt5.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QStatusBar,
     QTableWidget,
@@ -187,10 +187,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(self._build_status_bar())
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(self._build_overview(), "Overview")
-        self.tabs.addTab(self._build_history(), "History")
-        self.tabs.addTab(self._build_statistics(), "Statistics")
-        self.tabs.addTab(self._build_key_info(), "Key")
+        self.tabs.addTab(self._scrollable(self._build_overview()), "Overview")
+        self.tabs.addTab(self._scrollable(self._build_history()), "History")
+        self.tabs.addTab(self._scrollable(self._build_statistics()), "Statistics")
+        self.tabs.addTab(self._scrollable(self._build_key_info()), "Key")
         layout.addWidget(self.tabs, 1)
         layout.addWidget(self._build_controls())
 
@@ -264,15 +264,18 @@ class MainWindow(QMainWindow):
         layout.addLayout(grid)
 
         self.notice_label = QLabel("")
-        self.notice_label.setVisible(False)
         self.notice_label.setWordWrap(True)
+        self.notice_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
+        self.notice_label.setVisible(False)
         layout.addWidget(self.notice_label)
 
         layout.addStretch(1)
 
-        self.overview_note = self._muted_label("No data yet. Add an API key in Settings.")
-        self.overview_note.setWordWrap(True)
-        layout.addWidget(self.overview_note)
+        self.overview_panel, self.overview_note = self._info_panel(
+            "No data yet. Add an API key in Settings."
+        )
+        self.overview_panel.setVisible(False)
+        layout.addWidget(self.overview_panel)
         return page
 
     def _metric_card(self, title: str, color_key: str) -> QFrame:
@@ -306,10 +309,45 @@ class MainWindow(QMainWindow):
         return frame
 
     @staticmethod
+    def _scrollable(page: QWidget) -> QScrollArea:
+        page.setMinimumHeight(page.minimumSizeHint().height())
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(page)
+        return scroll
+
+    @staticmethod
     def _muted_label(text: str) -> QLabel:
         label = QLabel(text)
         label.setObjectName("muted")
         return label
+
+    @classmethod
+    def _info_panel(cls, text: str):
+        panel = QFrame()
+        panel.setObjectName("card")
+        box = QVBoxLayout(panel)
+        box.setContentsMargins(12, 8, 12, 8)
+        box.setSpacing(6)
+        label = cls._info_label(text)
+        box.addWidget(label)
+        return panel, label
+
+    @staticmethod
+    def _info_label(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("muted")
+        label.setWordWrap(True)
+        label.setTextFormat(Qt.PlainText)
+        label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
+        return label
+
+    @staticmethod
+    def _key_hint_path() -> str:
+        return "~/.config/smart-limit-monitor/key"
 
     def _build_history(self) -> QWidget:
         page = QWidget()
@@ -371,16 +409,12 @@ class MainWindow(QMainWindow):
         grid.addWidget(self._metric_card("TOTAL OBSERVED", "accent_yellow"), 1, 1)
         layout.addLayout(grid)
 
-        self.statistics_note = QLabel("No records yet.")
-        self.statistics_note.setObjectName("muted")
-        self.statistics_note.setWordWrap(True)
-        layout.addWidget(self.statistics_note)
-
-        self.statistics_api_note = QLabel("")
-        self.statistics_api_note.setObjectName("muted")
-        self.statistics_api_note.setWordWrap(True)
-        layout.addWidget(self.statistics_api_note)
         layout.addStretch(1)
+
+        self.statistics_panel, self.statistics_note = self._info_panel("No records yet.")
+        self.statistics_api_note = self._info_label("")
+        self.statistics_panel.layout().addWidget(self.statistics_api_note)
+        layout.addWidget(self.statistics_panel)
         return page
 
     def _build_key_info(self) -> QWidget:
@@ -401,6 +435,7 @@ class MainWindow(QMainWindow):
         grid.setContentsMargins(16, 12, 16, 12)
         grid.setHorizontalSpacing(18)
         grid.setVerticalSpacing(8)
+        grid.setColumnMinimumWidth(0, 160)
         grid.setColumnStretch(1, 1)
         rows = (
             ("Key", "key_value"),
@@ -419,24 +454,20 @@ class MainWindow(QMainWindow):
         )
         for index, (label, attribute) in enumerate(rows):
             caption = self._muted_label(label)
-            caption.setMinimumWidth(120)
+            caption.setWordWrap(True)
+            caption.setAlignment(Qt.AlignTop | Qt.AlignLeft)
             value = QLabel("--")
+            value.setWordWrap(True)
             value.setTextInteractionFlags(Qt.TextSelectableByMouse)
             setattr(self, attribute, value)
             grid.addWidget(caption, index, 0, Qt.AlignTop)
-            grid.addWidget(value, index, 1)
-        card.setMinimumHeight(grid.sizeHint().height())
+            grid.addWidget(value, index, 1, Qt.AlignTop)
 
-        note = self._muted_label(
-            "The key is stored in ~/.config/smart-limit-monitor/key with mode 600. "
+        note = self._info_label(
+            f"The key is stored in {self._key_hint_path()} with mode 600. "
             "The response is read from https://routerai.ru/api/v1/key."
         )
-        note.setWordWrap(True)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         inner = QWidget()
         inner_layout = QVBoxLayout(inner)
         inner_layout.setContentsMargins(0, 0, 0, 0)
@@ -444,6 +475,11 @@ class MainWindow(QMainWindow):
         inner_layout.addWidget(card)
         inner_layout.addWidget(note)
         inner_layout.addStretch(1)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setWidget(inner)
         layout.addWidget(scroll, 1)
         return page
@@ -957,27 +993,25 @@ class MainWindow(QMainWindow):
             self.usage_progress.setValue(int(round(percent)))
         self.usage_progress.setStyleSheet(ThemeManager.progress_style(_usage_color(percent)))
         self.overview_period.setText(self._period_label(info))
-        self.overview_note.setTextFormat(Qt.RichText)
         self.overview_note.setStyleSheet("")
-        self.overview_note.setText(self._overview_note_html(info))
+        self.overview_note.setText(self._overview_note_text(info))
+        self.overview_panel.setVisible(True)
 
     @staticmethod
     def _period_label(info: KeyInfo) -> str:
         period = humanize_period(info.reset_period)
         return f"period: {period.lower()}" if period != "--" else "period: not reported"
 
-    def _overview_note_html(self, info: KeyInfo) -> str:
-        c = ThemeManager.colors()
+    @staticmethod
+    def _overview_note_text(info: KeyInfo) -> str:
         pairs = []
         if info.reset_period:
-            pairs.append(("Reset period", humanize_period(info.reset_period)))
+            pairs.append(f"Reset period: {humanize_period(info.reset_period)}")
         if info.fetched_at:
-            pairs.append(("Updated", format_timestamp(info.fetched_at)))
-        return " | ".join(
-            f'<span style="color: {c["fg_medium"]};">{html.escape(label)}:</span> '
-            f'<span style="color: {c["fg_light"]};">{html.escape(value)}</span>'
-            for label, value in pairs
-        )
+            pairs.append(f"Updated: {format_timestamp(info.fetched_at)}")
+        if info.usage_total is not None:
+            pairs.append(f"Total for the key: {format_money(info.usage_total, True)}")
+        return " | ".join(pairs)
 
     def _apply_theme_colors(self):
         c = ThemeManager.colors()

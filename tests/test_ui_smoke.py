@@ -203,7 +203,8 @@ def test_overview_shows_period_details_only(window):
     note = window.overview_note.text()
     assert "Reset period" in note and "Daily" in note
     assert "Updated" in note
-    assert "This month" not in note and "Total" not in note
+    assert "This month" not in note
+    assert "Total for the key" in note
     assert "Hash" not in note and "Status" not in note
 
 
