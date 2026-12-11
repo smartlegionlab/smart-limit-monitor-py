@@ -242,13 +242,15 @@ class MainWindow(QMainWindow):
         layout.setSpacing(10)
 
         header = PanelHeader("OVERVIEW")
+        self.overview_period = self._muted_label("")
+        header.add_widget(self.overview_period)
         layout.addWidget(header.widget)
 
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(10)
         grid.addWidget(self._metric_card("LIMIT", "accent_blue"), 0, 0)
-        grid.addWidget(self._metric_card("SPENT TODAY", "accent_yellow"), 0, 1)
+        grid.addWidget(self._metric_card("SPENT", "accent_yellow"), 0, 1)
         grid.addWidget(self._metric_card("REMAINING", "accent_green"), 1, 0)
         grid.addWidget(self._metric_card("USAGE", "accent_purple"), 1, 1)
         self.usage_progress = QProgressBar()
@@ -338,9 +340,15 @@ class MainWindow(QMainWindow):
             header_view.setSectionResizeMode(column, QHeaderView.ResizeToContents)
         layout.addWidget(self.history_table, 1)
 
+        self.history_note = QLabel("")
+        self.history_note.setObjectName("muted")
+        self.history_note.setWordWrap(True)
+        layout.addWidget(self.history_note)
+
         hint = self._muted_label(
-            "Difference is the change of the remaining balance between two requests. "
-            "Negative values are spending, positive values are top ups."
+            "Difference is the change of the remaining balance between two polls. "
+            "Negative values are spending, positive values are a limit reset or a top up. "
+            "Records are approximate: they show the change between polls, not single requests."
         )
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -357,16 +365,19 @@ class MainWindow(QMainWindow):
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(10)
-        grid.addWidget(self._metric_card("TOTAL SPENT", "accent_yellow"), 0, 0)
-        grid.addWidget(self._metric_card("THIS MONTH", "accent_blue"), 0, 1)
-        grid.addWidget(self._metric_card("LAST 7 DAYS", "accent_green"), 1, 0)
-        grid.addWidget(self._metric_card("TOP UPS", "accent_purple"), 1, 1)
+        grid.addWidget(self._metric_card("TODAY", "accent_green"), 0, 0)
+        grid.addWidget(self._metric_card("LAST 7 DAYS", "accent_blue"), 0, 1)
+        grid.addWidget(self._metric_card("LAST 30 DAYS", "accent_purple"), 1, 0)
+        grid.addWidget(self._metric_card("TOTAL OBSERVED", "accent_yellow"), 1, 1)
         layout.addLayout(grid)
 
-        self.statistics_note = self._muted_label("No records yet.")
+        self.statistics_note = QLabel("No records yet.")
+        self.statistics_note.setObjectName("muted")
         self.statistics_note.setWordWrap(True)
         layout.addWidget(self.statistics_note)
-        self.statistics_api_note = self._muted_label("")
+
+        self.statistics_api_note = QLabel("")
+        self.statistics_api_note.setObjectName("muted")
         self.statistics_api_note.setWordWrap(True)
         layout.addWidget(self.statistics_api_note)
         layout.addStretch(1)
@@ -401,7 +412,7 @@ class MainWindow(QMainWindow):
             ("Reset period", "reset_value"),
             ("Free tier", "free_tier_value"),
             ("Limit", "limit_info_value"),
-            ("Spent this month", "usage_monthly_value"),
+            ("Spent in the current period", "usage_monthly_value"),
             ("Remaining", "remaining_info_value"),
             ("Spent in total", "usage_total_value"),
             ("Last request", "last_request_value"),
@@ -915,7 +926,7 @@ class MainWindow(QMainWindow):
         self._refresh_status_bar()
         self._refresh_notice()
         if info is None:
-            for label in (self.balance_label, self.limit_value, self.spent_today_value, self.remaining_value):
+            for label in (self.balance_label, self.limit_value, self.spent_value, self.remaining_value):
                 label.setText("--")
             self.usage_value.setText("--")
             self.usage_progress.setFormat("--")
@@ -932,7 +943,7 @@ class MainWindow(QMainWindow):
             self.limit_value.setText(format_money(info.limit, True))
             remaining = info.remaining if info.remaining is not None else max(info.limit - info.spent, 0.0)
             self.balance_label.setText(format_money(remaining, True))
-        self.spent_today_value.setText(format_money(self._spent_today(info), True))
+        self.spent_value.setText(format_money(info.spent, True))
         if info.remaining is not None:
             self.remaining_value.setText(format_money(info.remaining, True))
         else:
@@ -945,19 +956,21 @@ class MainWindow(QMainWindow):
         else:
             self.usage_progress.setValue(int(round(percent)))
         self.usage_progress.setStyleSheet(ThemeManager.progress_style(_usage_color(percent)))
+        self.overview_period.setText(self._period_label(info))
         self.overview_note.setTextFormat(Qt.RichText)
         self.overview_note.setStyleSheet("")
         self.overview_note.setText(self._overview_note_html(info))
+
+    @staticmethod
+    def _period_label(info: KeyInfo) -> str:
+        period = humanize_period(info.reset_period)
+        return f"period: {period.lower()}" if period != "--" else "period: not reported"
 
     def _overview_note_html(self, info: KeyInfo) -> str:
         c = ThemeManager.colors()
         pairs = []
         if info.reset_period:
-            pairs.append(("Reset", humanize_period(info.reset_period)))
-        if info.usage_monthly is not None:
-            pairs.append(("This month", format_money(info.usage_monthly, True)))
-        if info.usage_total is not None:
-            pairs.append(("Total", format_money(info.usage_total, True)))
+            pairs.append(("Reset period", humanize_period(info.reset_period)))
         if info.fetched_at:
             pairs.append(("Updated", format_timestamp(info.fetched_at)))
         return " | ".join(
@@ -987,11 +1000,6 @@ class MainWindow(QMainWindow):
             ThemeManager.progress_style(c["selection"])
         )
         self._apply_pause_ui()
-
-    def _spent_today(self, info: Optional[KeyInfo]) -> float:
-        if info is not None and info.daily_reset:
-            return info.spent
-        return self.tracker.spent_today()
 
     def _refresh_notice(self):
         info = self.last_info
@@ -1071,46 +1079,43 @@ class MainWindow(QMainWindow):
                 self.history_table.setItem(row, column, item)
         self.history_count.setText(f"{len(entries)} records")
         self.clear_history_button.setEnabled(bool(entries))
+        stats = self.tracker.statistics()
+        self.history_note.setText(
+            f"Observed spending in these records: {format_money(stats['total_spent'], True)} "
+            f"over {stats['events']} balance changes. "
+            "Spending grows while the app runs; gaps are not recorded."
+        )
 
     def refresh_statistics(self):
         stats = self.tracker.statistics()
-        self.total_spent_value.setText(format_money(stats["total_spent"], True))
-        self.this_month_value.setText(format_money(stats["month_spent"], True))
+        self.today_value.setText(format_money(stats["day_spent"], True))
         self.last_7_days_value.setText(format_money(stats["week_spent"], True))
-        self.top_ups_value.setText(format_money(stats["topups"], True))
-        self.statistics_api_note.setTextFormat(Qt.RichText)
-        self.statistics_api_note.setText(self._statistics_api_note())
-        if stats["records"] == 0:
-            self.statistics_note.setText("No records yet.")
-            return
+        self.last_30_days_value.setText(format_money(stats["month_spent"], True))
+        self.total_observed_value.setText(format_money(stats["total_spent"], True))
+        self.statistics_note.setTextFormat(Qt.PlainText)
+        self.statistics_note.setText(self._statistics_observed_text(stats))
+        self.statistics_api_note.setText(self._statistics_server_text())
+
+    @staticmethod
+    def _statistics_observed_text(stats: dict) -> str:
+        if not stats["records"]:
+            return "No records yet. Spending appears here after the second poll with a changed balance."
         first = stats["first"].strftime("%d.%m.%Y %H:%M") if stats["first"] else "--"
         last = stats["last"].strftime("%d.%m.%Y %H:%M") if stats["last"] else "--"
-        self.statistics_note.setText(
-            f"Records: {stats['records']} | Registered: {first} | Last change: {last}"
+        return (
+            f"Observed: {stats['events']} balance changes in {stats['records']} records, "
+            f"from {first} to {last}. Values are the sum of balance decreases between polls."
         )
 
-    def _statistics_api_note(self) -> str:
-        c = ThemeManager.colors()
+    def _statistics_server_text(self) -> str:
         info = self.last_info
-        parts = []
-        if info is not None:
-            if info.usage_monthly is not None:
-                parts.append(("Server, this month", format_money(info.usage_monthly, True)))
-            if info.usage_total is not None:
-                parts.append(("Server, total", format_money(info.usage_total, True)))
-        hint = (
-            "The cards above are built from balance changes observed at each poll, "
-            "so they differ from the server figures when the app was closed or the "
-            "limit period restarted."
-        )
-        body = " | ".join(
-            f'<span style="color: {c["fg_medium"]};">{html.escape(label)}:</span> '
-            f'<span style="color: {c["fg_light"]};">{html.escape(value)}</span>'
-            for label, value in parts
-        )
-        if body:
-            body += "<br>"
-        return f'{body}<span style="color: {c["fg_medium"]};">{hint}</span>'
+        if info is None:
+            return "Server figures: no data yet."
+        period = humanize_period(info.reset_period)
+        spent = format_money(info.spent, True)
+        if period == "--":
+            return f"Server: spent {spent}."
+        return f"Server: spent {spent} in the current {period.lower()} period."
 
     def refresh_key_info(self):
         key = self.key_store.load()
@@ -1145,9 +1150,9 @@ class MainWindow(QMainWindow):
             "Unlimited" if info.limit is None else format_money(info.limit, True)
         )
         self.usage_monthly_value.setText(
-            f"{format_money(info.usage_monthly, True)}"
-            + ("" if info.monthly_usage_percent is None
-               else f" ({format_percent(info.monthly_usage_percent)})")
+            f"{format_money(info.spent, True)}"
+            + ("" if info.usage_percent is None
+               else f" ({format_percent(info.usage_percent)} of the limit)")
         )
         self.remaining_info_value.setText(
             "--" if info.remaining is None else format_money(info.remaining, True)
@@ -1193,13 +1198,6 @@ class MainWindow(QMainWindow):
                     (
                         f"{_usage_bar(percent / 100.0)} {format_percent(percent)} used",
                         "usage",
-                    )
-                )
-            if info.usage_monthly is not None:
-                lines.append(
-                    (
-                        f"This month: {format_money(info.usage_monthly, True)}",
-                        "muted",
                     )
                 )
             if info.usage_total is not None:

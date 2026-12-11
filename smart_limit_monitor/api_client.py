@@ -75,12 +75,6 @@ class KeyInfo:
         return max(0.0, min(100.0, self.spent / self.limit * 100.0))
 
     @property
-    def monthly_usage_percent(self) -> Optional[float]:
-        if self.limit is None or self.limit <= 0 or self.usage_monthly is None:
-            return None
-        return max(0.0, min(100.0, self.usage_monthly / self.limit * 100.0))
-
-    @property
     def enabled(self) -> bool:
         return self.status.lower() != "disabled"
 

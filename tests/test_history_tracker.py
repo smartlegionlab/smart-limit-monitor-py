@@ -54,19 +54,21 @@ def test_statistics_and_today(tmp_path):
     tracker.add_sample(make_info(117), now)
     stats = tracker.statistics(now)
     assert stats["records"] == 6
+    assert stats["events"] == 4
     assert stats["total_spent"] == 63.0
-    assert stats["month_spent"] == 13.0
+    assert stats["day_spent"] == 3.0
     assert stats["week_spent"] == 13.0
-    assert stats["topups"] == 30.0
+    assert stats["month_spent"] == 13.0
 
 
-def test_monthly_spent_uses_remaining(tmp_path):
+def test_spend_since(tmp_path):
     tracker = HistoryTracker(HistoryStore(tmp_path / "h.json"), limit=10)
     now = datetime(2026, 5, 10, 15, 0, 0)
-    tracker.add_sample(make_info(90), now - timedelta(days=1))
-    tracker.add_sample(make_info(80), now)
-    assert tracker.entries[-1].monthly_spent == 20.0
-    assert tracker.spent_today(now) == 10.0
+    tracker.add_sample(make_info(90), now - timedelta(days=3))
+    tracker.add_sample(make_info(80), now - timedelta(days=1))
+    tracker.add_sample(make_info(75), now)
+    assert tracker.spend_since(now - timedelta(hours=1)) == 5.0
+    assert tracker.spend_since(now - timedelta(days=2)) == 15.0
 
 
 def test_clear_and_persistence(tmp_path):
@@ -145,10 +147,12 @@ def test_switch_store_isolates_profiles(tmp_path):
     assert restored.entries[-1].current == 90.0
 
 
-def test_spent_today_after_daily_reset(tmp_path):
+def test_statistics_ignore_top_ups(tmp_path):
     tracker = HistoryTracker(HistoryStore(tmp_path / "h.json"), limit=10)
     now = datetime(2026, 5, 10, 15, 0, 0)
     tracker.add_sample(KeyInfo(limit=100, remaining=100, spent=40.0, reset_period="daily"),
                        now - timedelta(days=1))
     tracker.add_sample(KeyInfo(limit=100, remaining=82, spent=18.0, reset_period="daily"), now)
-    assert tracker.spent_today(now) == 18.0
+    stats = tracker.statistics(now)
+    assert stats["total_spent"] == 18.0
+    assert stats["day_spent"] == 18.0

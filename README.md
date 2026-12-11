@@ -182,7 +182,6 @@ without a reset period is dropped after 24 hours.
 Smart Limit Monitor | LIVE
 Limit: 100₽ | Spent: 4.02₽ | Left: 95.98₽
 |==       | 4.0% used
-This month: 4.02₽
 Total for the key: 37.50₽
 Key: prod | Active
 Reset: Monthly
@@ -191,11 +190,10 @@ Next poll in 47 s
 ```
 
   `Limit` and `Spent` are `limit` and the spent value of the current reset period,
-  `Left` is `limit_remaining`.
-  `This month` and `Total for the key` are `usage_monthly` and `usage`: the monthly figure resets
-  with the limit, the total accumulates over the whole key lifetime. Missing fields are omitted, the last line shows the
-  countdown to the next request or `Paused`, and a failed request appends `Error: <message>`
-  while the last known values stay visible.
+  `Left` is `limit_remaining`, `Total for the key` is `usage` and accumulates over the whole
+  key lifetime. Missing fields are omitted, the last line shows the countdown to the next
+  request or `Paused`, and a failed request appends `Error: <message>` while the last known
+  values stay visible.
 - Starting a second instance shows a tray notification instead of a hidden warning; the running
   instance keeps working.
 - Left click opens the main window.
@@ -218,10 +216,10 @@ in About only.
 
 | Section    | Content                                                                                                                                           |
 |------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Overview   | limit, spent in the current reset period, remaining, usage percent with a progress bar, low balance and over limit notices, status line with reset period, server monthly and total usage, update time |
+| Overview   | limit, spent in the current reset period, remaining, usage percent with a progress bar, low balance and over limit notices, footer with the reset period and the update time |
 | History    | time, previous balance, new balance, difference, Clear history                                                                                    |
-| Statistics | total, current month, last 7 days, top ups, record range, server figures for comparison                                                           |
-| Key        | key mask, name, status, hash, creation and update time, reset period, free tier, limit, spent this month, remaining, spent in total, last request |
+| Statistics | today, last 7 days, last 30 days, total observed spending, record range, server spent value                                                                |
+| Key        | key mask, name, status, hash, creation and update time, reset period, free tier, limit, spent in the current period, remaining, spent in total, last request |
 
 The Key tab scrolls when the window is smaller than its content.
 

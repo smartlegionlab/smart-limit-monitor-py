@@ -189,9 +189,47 @@ def test_daily_key_shows_period_spent(window):
                                 usage_monthly=43.0, reset_period="daily",
                                 fetched_at=datetime.now().isoformat()))
     window._flush_pending()
-    assert window.spent_today_value.text() == "0\u20bd"
+    assert window.spent_value.text() == "0\u20bd"
     assert window.balance_label.text() == "100\u20bd"
     assert window.usage_progress.value() == 0
+    assert window.overview_period.text() == "period: daily"
+
+
+def test_overview_shows_period_details_only(window):
+    window._on_snapshot(KeyInfo(limit=100, remaining=95.98, spent=4.02, name="prod",
+                                status="Active", usage_monthly=43.0, usage_total=812.5,
+                                reset_period="daily", fetched_at=datetime.now().isoformat()))
+    window._flush_pending()
+    note = window.overview_note.text()
+    assert "Reset period" in note and "Daily" in note
+    assert "Updated" in note
+    assert "This month" not in note and "Total" not in note
+    assert "Hash" not in note and "Status" not in note
+
+
+def test_statistics_split_observed_and_server(window):
+    window._on_snapshot(KeyInfo(limit=100, remaining=90.0, spent=10.0,
+                                usage_monthly=43.0, usage_total=812.5, reset_period="daily",
+                                fetched_at=datetime.now().isoformat()))
+    window._flush_pending()
+    server = window.statistics_api_note.text()
+    assert "Server" in server and "10\u20bd" in server and "daily" in server
+    observed = window.statistics_note.text()
+    assert "registered" not in observed.lower()
+    assert "top ups" not in observed.lower()
+    assert "Observed" in observed or "No records" in observed
+
+
+def test_history_note_reports_observed_total(window):
+    window._on_snapshot(KeyInfo(limit=100, remaining=90.0, spent=10.0, reset_period="daily",
+                                fetched_at=datetime.now().isoformat()))
+    window._flush_pending()
+    window._on_snapshot(KeyInfo(limit=100, remaining=85.0, spent=15.0, reset_period="daily",
+                                fetched_at=datetime.now().isoformat()))
+    window._flush_pending()
+    note = window.history_note.text()
+    assert "Observed spending" in note
+    assert "5\u20bd" in note
 
 
 def test_stale_snapshot_is_dropped(qt_app, isolated_dirs):
@@ -205,25 +243,3 @@ def test_stale_snapshot_is_dropped(qt_app, isolated_dirs):
     window._quitting = True
     window.shutdown()
     window.deleteLater()
-
-
-def test_overview_note_shows_period_details(window):
-    window._on_snapshot(KeyInfo(limit=100, remaining=95.98, spent=4.02, name="prod",
-                                status="Active", usage_monthly=43.0, usage_total=812.5,
-                                reset_period="daily", fetched_at=datetime.now().isoformat()))
-    window._flush_pending()
-    note = window.overview_note.text()
-    assert "Reset" in note and "Daily" in note
-    assert "This month" in note and "43" in note
-    assert "Updated" in note
-    assert "Hash" not in note and "Status" not in note
-
-
-def test_statistics_note_shows_server_totals(window):
-    window._on_snapshot(KeyInfo(limit=100, remaining=90.0, spent=10.0,
-                                usage_monthly=43.0, usage_total=812.5,
-                                fetched_at=datetime.now().isoformat()))
-    window._flush_pending()
-    note = window.statistics_api_note.text()
-    assert "Server, this month" in note and "43" in note
-    assert "Server, total" in note and "812.5" in note

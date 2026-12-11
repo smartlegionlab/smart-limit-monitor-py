@@ -51,10 +51,10 @@ when the window is smaller than its content.
 
 | Section | Content |
 |---------|---------|
-| Overview | limit, spent today, remaining balance, usage percent |
+| Overview | limit, spent in the current period, remaining balance, usage percent |
 | History | time, previous balance, new balance, difference |
-| Statistics | total, current month, last 7 days, top ups |
-| Key | name, status, hash, created, updated, reset period, limit, monthly usage, remaining, total usage |
+| Statistics | today, last 7 days, last 30 days, total observed spending |
+| Key | name, status, hash, created, updated, reset period, limit, spent in the current period, remaining, total usage |
 
 ## Control panel
 

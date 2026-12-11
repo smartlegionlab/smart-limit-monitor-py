@@ -26,12 +26,6 @@ class HistoryEntry:
     def moment(self) -> Optional[datetime]:
         return parse_timestamp(self.timestamp)
 
-    @property
-    def monthly_spent(self) -> float:
-        if self.limit is not None:
-            return max(0.0, round(self.limit - self.current, 4))
-        return self.spent
-
     def to_dict(self) -> dict:
         return {
             "timestamp": self.timestamp,
@@ -194,37 +188,26 @@ class HistoryTracker:
         self._last_saved = None
         return self._store.clear()
 
-    def spent_today(self, now: Optional[datetime] = None) -> float:
-        now = now or datetime.now()
-        today = now.date()
-        baseline: Optional[float] = None
-        samples = []
+    def spend_since(self, start: datetime) -> float:
+        total = 0.0
         for entry in self._entries:
             moment = entry.moment
-            if moment is None:
+            if moment is None or moment < start:
                 continue
-            if moment.date() < today:
-                baseline = entry.spent
-            elif moment.date() == today:
-                samples.append(entry)
-        if not samples:
-            return 0.0
-        if baseline is None:
-            start = samples[0].spent
-        elif samples[0].spent < baseline:
-            start = 0.0
-        else:
-            start = baseline
-        return max(0.0, round(samples[-1].spent - start, 4))
+            if entry.difference < 0:
+                total += -entry.difference
+        return round(total, 4)
 
     def statistics(self, now: Optional[datetime] = None) -> Dict[str, object]:
         now = now or datetime.now()
+        day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        week_start = day_start - timedelta(days=6)
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        week_start = now - timedelta(days=7)
         total_spent = 0.0
-        month_spent = 0.0
+        day_spent = 0.0
         week_spent = 0.0
-        topups = 0.0
+        month_spent = 0.0
+        events = 0
         first: Optional[datetime] = None
         last: Optional[datetime] = None
         for entry in self._entries:
@@ -235,21 +218,24 @@ class HistoryTracker:
                 first = moment
             if last is None or moment > last:
                 last = moment
-            if entry.difference < 0:
-                spent = -entry.difference
-                total_spent += spent
-                if moment >= month_start:
-                    month_spent += spent
-                if moment >= week_start:
-                    week_spent += spent
-            elif entry.difference > 0:
-                topups += entry.difference
+            if entry.difference >= 0:
+                continue
+            spent = -entry.difference
+            events += 1
+            total_spent += spent
+            if moment >= day_start:
+                day_spent += spent
+            if moment >= week_start:
+                week_spent += spent
+            if moment >= month_start:
+                month_spent += spent
         return {
             "records": len(self._entries),
+            "events": events,
             "total_spent": round(total_spent, 4),
-            "month_spent": round(month_spent, 4),
+            "day_spent": round(day_spent, 4),
             "week_spent": round(week_spent, 4),
-            "topups": round(topups, 4),
+            "month_spent": round(month_spent, 4),
             "first": first,
             "last": last,
         }
