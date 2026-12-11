@@ -216,12 +216,18 @@ in About only.
 
 | Section    | Content                                                                                                                                           |
 |------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Overview   | limit, spent in the current reset period, remaining, usage percent with a progress bar, low balance and over limit notices, footer with the reset period and the update time |
-| History    | time, previous balance, new balance, difference, Clear history                                                                                    |
-| Statistics | today, last 7 days, last 30 days, total observed spending, record range, server spent value                                                                |
-| Key        | key mask, name, status, hash, creation and update time, reset period, free tier, limit, spent in the current period, remaining, spent in total, last request |
+| Overview   | limit, spent in the current reset period, remaining, usage percent with a progress bar, low balance and over limit notices, footer panel with the reset period, the update time and the total usage |
+| History    | time, previous balance, new balance, difference, Clear history, footer panel with the total observed in these records and the difference hint |
+| Statistics | today, last 7 days, last 30 days, total observed spending, footer panel with the record range and the server spent value                              |
+| Key        | key mask, name, status, short hash (`ab12...1234`), creation and update time, reset period, free tier, limit, spent in the current period, remaining, spent in total, last request, storage note |
 
-The Key tab scrolls when the window is smaller than its content.
+The header of the window is a panel: the application name and the key name with its status stay on
+the left, the `LIVE` or `PAUSED` badge, the state dot and the connection state stay on the right.
+Below the header the balance bar is a panel with three equal blocks, `BALANCE`, `SPENT` and `USAGE`,
+separated by dividers.
+
+Every tab is scrollable and keeps its natural minimum height: when the window is reduced, the
+content scrolls instead of being squeezed, text wraps and is never clipped on the right.
 
 Control panel: Pause or Resume with a state indicator, interval field with Apply, Refresh now,
 connection indicator and the countdown to the next request. On pause the header badge changes to
@@ -300,6 +306,7 @@ Modal dialogs are not opened in tests.
 
 ## Links
 
+- Website: https://smartlegion.github.io/projects/smart-limit-monitor-py.html
 - Repository: https://github.com/smartlegionlab/smart-limit-monitor-py
 - Author: https://github.com/smartlegionlab
 - License: https://github.com/smartlegionlab/smart-limit-monitor-py/blob/master/LICENSE

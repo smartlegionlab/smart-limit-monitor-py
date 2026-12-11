@@ -32,29 +32,44 @@ from .widgets import make_button
 HELP_TEXT = """
 # Smart Limit Monitor
 
-System tray application. It reads the API key state from
-`https://routerai.ru/api/v1/key` and shows the limit, the spent amount and the
-remaining balance.
+System tray application for Linux. It reads the API key state from
+`https://routerai.ru/api/v1/key` and shows the limit, the spent amount of the
+current limit period and the remaining balance.
 
 ## First start
 
 1. Open Settings from the tray menu, the File menu or the Settings button.
-2. Paste an API key. The key is stored in `~/.config/smart-limit-monitor/key` with
-   mode 600.
+2. Paste an API key. The key is stored in `~/.config/smart-limit-monitor/key`
+   with mode 600.
 3. Set the poll interval. The default is 60 seconds.
 4. Press Refresh now to verify the connection.
 
-## Layout
+## Window
 
-The window opens at 1040x720 and can be reduced to 640x480. The Key tab scrolls
-when the window is smaller than its content.
+The window opens at 1040x720 and can be reduced to 640x480. Every tab scrolls
+when the window is smaller than its content, text wraps and is never clipped.
 
-| Section | Content |
-|---------|---------|
-| Overview | limit, spent in the current period, remaining balance, usage percent |
-| History | time, previous balance, new balance, difference |
-| Statistics | today, last 7 days, last 30 days, total observed spending |
-| Key | name, status, hash, created, updated, reset period, limit, spent in the current period, remaining, total usage |
+The header carries the application name and the key name with its status on the
+left, the LIVE or PAUSED badge and the connection state on the right. Below it
+the balance bar shows the remaining balance, the spent amount and the used part
+of the limit in percent.
+
+| Tab | Content |
+|-----|---------|
+| Overview | limit, spent in the current period, remaining balance, usage percent with a progress bar, notices, footer with the reset period, the update time and the total usage |
+| History | time, previous balance, new balance, difference, total observed in these records |
+| Statistics | spending today, over the last 7 and 30 days, in total, server figures |
+| Key | key mask, name, status, short hash, created, updated, reset period, free tier, limit, spent in the current period, remaining, spent in total, last request |
+
+## Spending period
+
+The spent amount follows `limit_reset` reported by the API, so a daily key
+starts from zero after the daily reset and a monthly key after the monthly one.
+The application does not mix calendar months with the period of the key.
+
+History and statistics are built from balance changes observed at each poll.
+They are approximate: a record is the change between two polls, not a single
+request, and nothing is recorded while the application is closed.
 
 ## Control panel
 
@@ -68,12 +83,14 @@ when the window is smaller than its content.
 | Error | Meaning | Next request |
 |-------|---------|--------------|
 | no_key | No API key is stored | 300 s |
-| auth | 401 or 403, the key is rejected | 300 s |
+| auth | 401 or 403, the key is rejected or the request is limited, the message carries the server text | 300 s |
 | rate | 429, too many requests | 300 s |
 | net | timeout or 5xx | 120 s |
 | api | invalid JSON or unexpected payload | 120 s |
 
-On error the last known values stay on screen and in the tooltip.
+On error the last known values stay on screen, in the balance bar and in the
+tooltip, and the message shows in the bottom panel of Overview and in the
+status bar.
 
 ## Tray
 
@@ -86,8 +103,8 @@ On error the last known values stay on screen and in the tooltip.
 
 The tooltip shows the state and the balance, for example
 `Left: 95.98\u20bd of 100\u20bd (4.0% used)`. The tray icon is a badge with `ON`,
-`OFF`, `X` or `?` and the menu starts with the application name, the colored status, the balance
-and the polling countdown.
+`OFF`, `X` or `?` and the menu starts with the application name, the colored
+status, the balance and the polling countdown.
 
 ## Storage
 
@@ -98,7 +115,8 @@ and the polling countdown.
 | `~/.cache/smart-limit-monitor/profiles/<id>/history.json` | balance history of one key |
 | `~/.cache/smart-limit-monitor/state.json` | pause state, last known values and window size |
 
-Clear History removes the history file. Settings and the key are kept.
+Clear History removes the history file of the active key. Settings and the key
+are kept.
 
 ## Shortcuts
 
@@ -250,14 +268,15 @@ class AboutContent:
             Version {app_version()} | {html.escape(__license__)} license
         </p>
         <p style="color: {c['fg_light']};">
-            System tray monitor for the API balance. Reads the key state,
-            tracks balance changes and keeps a local history.
+            System tray monitor for the API balance. Reads the key state, tracks
+            balance changes of the current limit period and keeps a local history.
         </p>
         <h2 style="color: {c['accent_green']}; font-size: 15px;">Capabilities</h2>
         <ul style="color: {c['fg_light']};">
             <li>Tray icon with the balance tooltip and the control menu</li>
-            <li>Overview, history, statistics and key information</li>
-            <li>Configurable poll interval with exponential error backoff</li>
+            <li>Balance bar with the remaining amount, the spent amount and the used part of the limit</li>
+            <li>Overview, history, statistics and key information with the spending period of the key</li>
+            <li>Configurable poll interval with error backoff</li>
             <li>Local history with a size limit and manual clearing</li>
             <li>Desktop launcher and autostart entries</li>
         </ul>
