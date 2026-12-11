@@ -153,7 +153,7 @@ decrease `limit_remaining`.
 | Error  | Condition                          | Next request |
 |--------|------------------------------------|--------------|
 | no_key | no key stored                      | 300 s        |
-| auth   | 401 or 403                         | 300 s        |
+| auth   | 401 or 403, the message carries the status and the server text | 300 s        |
 | rate   | 429                                | 300 s        |
 | net    | timeout or 5xx                     | 120 s        |
 | api    | invalid JSON or unexpected payload | 120 s        |
@@ -218,9 +218,9 @@ in About only.
 
 | Section    | Content                                                                                                                                           |
 |------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Overview   | limit, spent today, remaining, usage percent with a progress bar, low balance and over limit notices                                              |
+| Overview   | limit, spent in the current reset period, remaining, usage percent with a progress bar, low balance and over limit notices, status line with reset period, server monthly and total usage, update time |
 | History    | time, previous balance, new balance, difference, Clear history                                                                                    |
-| Statistics | total, current month, last 7 days, top ups, record range                                                                                          |
+| Statistics | total, current month, last 7 days, top ups, record range, server figures for comparison                                                           |
 | Key        | key mask, name, status, hash, creation and update time, reset period, free tier, limit, spent this month, remaining, spent in total, last request |
 
 The Key tab scrolls when the window is smaller than its content.
