@@ -205,3 +205,25 @@ def test_stale_snapshot_is_dropped(qt_app, isolated_dirs):
     window._quitting = True
     window.shutdown()
     window.deleteLater()
+
+
+def test_overview_note_shows_period_details(window):
+    window._on_snapshot(KeyInfo(limit=100, remaining=95.98, spent=4.02, name="prod",
+                                status="Active", usage_monthly=43.0, usage_total=812.5,
+                                reset_period="daily", fetched_at=datetime.now().isoformat()))
+    window._flush_pending()
+    note = window.overview_note.text()
+    assert "Reset" in note and "Daily" in note
+    assert "This month" in note and "43" in note
+    assert "Updated" in note
+    assert "Hash" not in note and "Status" not in note
+
+
+def test_statistics_note_shows_server_totals(window):
+    window._on_snapshot(KeyInfo(limit=100, remaining=90.0, spent=10.0,
+                                usage_monthly=43.0, usage_total=812.5,
+                                fetched_at=datetime.now().isoformat()))
+    window._flush_pending()
+    note = window.statistics_api_note.text()
+    assert "Server, this month" in note and "43" in note
+    assert "Server, total" in note and "812.5" in note

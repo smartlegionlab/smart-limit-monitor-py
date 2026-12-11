@@ -225,3 +225,12 @@ def test_key_info_roundtrip_keeps_usage_daily():
     restored = KeyInfo.from_dict(info.to_dict())
     assert restored == info
     assert restored.usage_daily == pytest.approx(0.0)
+
+
+def test_fetch_reports_server_message():
+    client = ApiClient(FakeSession(FakeResponse(403, {"error": "too many requests"})))
+    with pytest.raises(ApiError) as error:
+        client.fetch("sk-1")
+    assert error.value.kind == AUTH
+    assert "403" in error.value.message
+    assert "too many requests" in error.value.message

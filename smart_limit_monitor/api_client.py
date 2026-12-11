@@ -144,6 +144,23 @@ def _wait_time(kind: str) -> int:
     return BACKOFF.get(kind, 120)
 
 
+def _server_message(response) -> str:
+    parser = getattr(response, "json", None)
+    if parser is None:
+        return ""
+    try:
+        payload = parser()
+    except Exception:
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    for key in ("error", "message", "detail", "reason"):
+        value = payload.get(key)
+        if isinstance(value, str) and value.strip():
+            return " ".join(value.split())[:200]
+    return ""
+
+
 def period_kind(reset_period: str) -> str:
     period = (reset_period or "").lower()
     if "daily" in period or "day" in period:
@@ -239,10 +256,20 @@ class ApiClient:
 
     def _parse(self, response: Any) -> KeyInfo:
         status = int(getattr(response, "status_code", 0))
+        detail = _server_message(response)
+        suffix = f" Server says: {detail}" if detail else ""
         if status in (401, 403):
-            raise ApiError(AUTH, "The server rejected the API key.", status)
+            raise ApiError(
+                AUTH,
+                f"The server rejected the request with status {status}.{suffix}",
+                status,
+            )
         if status == 429:
-            raise ApiError(RATE, "The server is rate limiting requests.", status)
+            raise ApiError(
+                RATE,
+                f"The server is rate limiting requests with status {status}.{suffix}",
+                status,
+            )
         if status >= 500:
             raise ApiError(NETWORK, f"The server returned error {status}.", status)
         if status >= 400:

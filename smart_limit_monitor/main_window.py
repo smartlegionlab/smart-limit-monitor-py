@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Alexander Suvorov. All rights reserved.
 # License: BSD 3-Clause, see LICENSE file.
 
+import html
 import math
 from typing import Optional
 
@@ -241,7 +242,6 @@ class MainWindow(QMainWindow):
         layout.setSpacing(10)
 
         header = PanelHeader("OVERVIEW")
-        header.add_widget(self._muted_label("limit, spent, remaining"))
         layout.addWidget(header.widget)
 
         grid = QGridLayout()
@@ -266,10 +266,11 @@ class MainWindow(QMainWindow):
         self.notice_label.setWordWrap(True)
         layout.addWidget(self.notice_label)
 
+        layout.addStretch(1)
+
         self.overview_note = self._muted_label("No data yet. Add an API key in Settings.")
         self.overview_note.setWordWrap(True)
         layout.addWidget(self.overview_note)
-        layout.addStretch(1)
         return page
 
     def _metric_card(self, title: str, color_key: str) -> QFrame:
@@ -353,7 +354,6 @@ class MainWindow(QMainWindow):
 
         header = PanelHeader("STATISTICS")
         layout.addWidget(header.widget)
-
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(10)
@@ -366,6 +366,9 @@ class MainWindow(QMainWindow):
         self.statistics_note = self._muted_label("No records yet.")
         self.statistics_note.setWordWrap(True)
         layout.addWidget(self.statistics_note)
+        self.statistics_api_note = self._muted_label("")
+        self.statistics_api_note.setWordWrap(True)
+        layout.addWidget(self.statistics_api_note)
         layout.addStretch(1)
         return page
 
@@ -630,11 +633,17 @@ class MainWindow(QMainWindow):
             self._set_status(titles.get(kind, "Error"), ModernStyle.DANGER)
         self.statusBar().showMessage(message, 8000)
         if self.last_info is None:
-            self.overview_note.setText(message)
+            text = message
         else:
-            self.overview_note.setText(
-                f"{message} Last known values from {format_timestamp(self.last_info.fetched_at)} are shown."
+            text = (
+                f"{message} Last known values from "
+                f"{format_timestamp(self.last_info.fetched_at)} are shown."
             )
+        self.overview_note.setTextFormat(Qt.PlainText)
+        self.overview_note.setStyleSheet(
+            f"QLabel {{ color: {ModernStyle.DANGER}; background: transparent; }}"
+        )
+        self.overview_note.setText(text)
 
     def _on_worker_state(self, state: str):
         if state == PAUSED:
@@ -915,6 +924,7 @@ class MainWindow(QMainWindow):
                 ThemeManager.progress_style(ThemeManager.colors()["selection"])
             )
             return
+
         if info.limit is None:
             self.limit_value.setText("Unlimited")
             self.balance_label.setText("Unlimited")
@@ -935,20 +945,26 @@ class MainWindow(QMainWindow):
         else:
             self.usage_progress.setValue(int(round(percent)))
         self.usage_progress.setStyleSheet(ThemeManager.progress_style(_usage_color(percent)))
-        parts = []
-        if info.name:
-            parts.append(f"Key: {info.name}")
-        if info.status:
-            parts.append(f"Status: {info.status}")
+        self.overview_note.setTextFormat(Qt.RichText)
+        self.overview_note.setStyleSheet("")
+        self.overview_note.setText(self._overview_note_html(info))
+
+    def _overview_note_html(self, info: KeyInfo) -> str:
+        c = ThemeManager.colors()
+        pairs = []
         if info.reset_period:
-            parts.append(f"Reset: {humanize_period(info.reset_period)}")
+            pairs.append(("Reset", humanize_period(info.reset_period)))
         if info.usage_monthly is not None:
-            parts.append(f"This month: {format_money(info.usage_monthly, True)}")
+            pairs.append(("This month", format_money(info.usage_monthly, True)))
         if info.usage_total is not None:
-            parts.append(f"Total: {format_money(info.usage_total, True)}")
-        if info.key_hash:
-            parts.append(f"Hash: {info.key_hash[:12]}")
-        self.overview_note.setText(" | ".join(parts))
+            pairs.append(("Total", format_money(info.usage_total, True)))
+        if info.fetched_at:
+            pairs.append(("Updated", format_timestamp(info.fetched_at)))
+        return " | ".join(
+            f'<span style="color: {c["fg_medium"]};">{html.escape(label)}:</span> '
+            f'<span style="color: {c["fg_light"]};">{html.escape(value)}</span>'
+            for label, value in pairs
+        )
 
     def _apply_theme_colors(self):
         c = ThemeManager.colors()
@@ -1062,6 +1078,8 @@ class MainWindow(QMainWindow):
         self.this_month_value.setText(format_money(stats["month_spent"], True))
         self.last_7_days_value.setText(format_money(stats["week_spent"], True))
         self.top_ups_value.setText(format_money(stats["topups"], True))
+        self.statistics_api_note.setTextFormat(Qt.RichText)
+        self.statistics_api_note.setText(self._statistics_api_note())
         if stats["records"] == 0:
             self.statistics_note.setText("No records yet.")
             return
@@ -1070,6 +1088,29 @@ class MainWindow(QMainWindow):
         self.statistics_note.setText(
             f"Records: {stats['records']} | Registered: {first} | Last change: {last}"
         )
+
+    def _statistics_api_note(self) -> str:
+        c = ThemeManager.colors()
+        info = self.last_info
+        parts = []
+        if info is not None:
+            if info.usage_monthly is not None:
+                parts.append(("Server, this month", format_money(info.usage_monthly, True)))
+            if info.usage_total is not None:
+                parts.append(("Server, total", format_money(info.usage_total, True)))
+        hint = (
+            "The cards above are built from balance changes observed at each poll, "
+            "so they differ from the server figures when the app was closed or the "
+            "limit period restarted."
+        )
+        body = " | ".join(
+            f'<span style="color: {c["fg_medium"]};">{html.escape(label)}:</span> '
+            f'<span style="color: {c["fg_light"]};">{html.escape(value)}</span>'
+            for label, value in parts
+        )
+        if body:
+            body += "<br>"
+        return f'{body}<span style="color: {c["fg_medium"]};">{hint}</span>'
 
     def refresh_key_info(self):
         key = self.key_store.load()
