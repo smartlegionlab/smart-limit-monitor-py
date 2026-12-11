@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from PyQt5.QtCore import QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPixmap
+from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPixmap
 
 ICON_SIZES = (16, 22, 24, 32, 48, 64, 96, 128, 256)
 BADGE_SIZES = (16, 22, 24, 32, 48, 64)
@@ -13,8 +13,10 @@ PACKAGE_ROOT = Path(__file__).resolve().parent
 PROJECT_ICON = PACKAGE_ROOT / "data" / "icons" / "icon.png"
 
 FONT_FAMILY = "DejaVu Sans"
-BRAND_TOP = "#2a82da"
-BRAND_BOTTOM = "#0b3d86"
+TILE_COLOR = "#000000"
+BAR_COLOR = "#2a8f5e"
+BAR_LAST_COLOR = "#ffc107"
+TRACK_COLOR = "#282828"
 BADGE_BACKGROUND = "#101317"
 BADGE_BORDER = "#3a4048"
 
@@ -41,20 +43,51 @@ def render(size: int) -> QPixmap:
     pixmap.fill(Qt.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.Antialiasing, True)
-    painter.setRenderHint(QPainter.TextAntialiasing, True)
-    rect = QRectF(0.5, 0.5, size - 1.0, size - 1.0)
-    radius = size * 0.22
-    gradient = QLinearGradient(0.0, 0.0, 0.0, float(size))
-    gradient.setColorAt(0.0, QColor(BRAND_TOP))
-    gradient.setColorAt(1.0, QColor(BRAND_BOTTOM))
     painter.setPen(Qt.NoPen)
-    painter.setBrush(gradient)
+
+    rect = QRectF(0.0, 0.0, float(size), float(size))
+    radius = size * 0.24
+    painter.setBrush(QColor(TILE_COLOR))
     painter.drawRoundedRect(rect, radius, radius)
 
-    font = _font(int(size * 0.62))
-    painter.setFont(font)
-    painter.setPen(QColor("#ffffff"))
-    painter.drawText(rect, Qt.AlignCenter, "L")
+    center = size * 0.5
+    track_width = size * 0.36
+    track_height = size * 0.15
+    track_left = center - track_width / 2.0
+    track_bottom = size * 0.83
+    track_top = track_bottom - track_height
+    painter.setBrush(QColor(TRACK_COLOR))
+    painter.drawRoundedRect(
+        QRectF(track_left, track_top, track_width, track_height),
+        track_height / 2.0,
+        track_height / 2.0,
+    )
+
+    padding = max(1.0, track_height * 0.14)
+    fill_height = track_height - padding * 2.0
+    fill_width = (track_width - padding * 2.0) * 0.62
+    painter.setBrush(QColor(BAR_COLOR))
+    painter.drawRoundedRect(
+        QRectF(track_left + padding, track_bottom - padding - fill_height, fill_width, fill_height),
+        fill_height / 2.0,
+        fill_height / 2.0,
+    )
+
+    bar_width = size * 0.085
+    bar_gap = size * 0.05
+    ratios = (0.30, 0.48, 0.66)
+    total = len(ratios) * bar_width + (len(ratios) - 1) * bar_gap
+    bar_bottom = track_top - size * 0.06
+    for index, ratio in enumerate(ratios):
+        height = size * ratio * 0.6
+        left = center - total / 2.0 + index * (bar_width + bar_gap)
+        painter.setBrush(QColor(BAR_LAST_COLOR if index == len(ratios) - 1 else BAR_COLOR))
+        painter.drawRoundedRect(
+            QRectF(left, bar_bottom - height, bar_width, height),
+            bar_width / 2.0,
+            bar_width / 2.0,
+        )
+
     painter.end()
     return pixmap
 
