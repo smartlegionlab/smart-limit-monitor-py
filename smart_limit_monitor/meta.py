@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Alexander Suvorov. All rights reserved.
 # License: BSD 3-Clause, see LICENSE file.
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __app_name__ = "Smart Limit Monitor"
 __package_name__ = "smart-limit-monitor-py"
 __author__ = "Alexander Suvorov"
