@@ -356,6 +356,7 @@ class ModernStyle:
             selection-background-color: {c['selection']};
         }}
         QFrame#card {{ background-color: {c['bg_medium']}; border: 1px solid {c['border']}; border-radius: 6px; }}
+        QWidget#statBlock {{ background: transparent; border: none; }}
         QGroupBox {{
             border: 1px solid {c['border']};
             border-radius: 4px;

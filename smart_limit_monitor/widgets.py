@@ -112,56 +112,82 @@ class PanelHeader:
 
 class StatsBar:
     def __init__(self, parent=None):
-        from PyQt5.QtWidgets import QHBoxLayout, QLabel, QWidget
+        from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-        self.widget = QWidget(parent)
-        layout = QHBoxLayout(self.widget)
-        layout.setContentsMargins(8, 2, 8, 2)
-        layout.setSpacing(18)
-        self.labels = {}
         self.titles = {}
-        self.colors = {}
-        for key, title, color_key in (
-            ("balance", "Balance", "accent_green"),
-            ("spent", "Spent", "accent_yellow"),
-            ("usage", "Usage", "accent_blue"),
+        self.values = {}
+        self.colors = {"balance": "accent_green", "spent": "accent_yellow", "usage": "accent_purple"}
+        self.dividers = []
+        self.widget = QFrame(parent)
+        self.widget.setObjectName("card")
+        row = QHBoxLayout(self.widget)
+        row.setContentsMargins(14, 8, 14, 8)
+        row.setSpacing(10)
+        order = ["balance", "spent", "usage"]
+        for position, (key, title, color_key) in enumerate(
+            (
+                ("balance", "BALANCE", "accent_green"),
+                ("spent", "SPENT", "accent_yellow"),
+                ("usage", "USAGE", "accent_purple"),
+            )
         ):
-            container = QWidget()
-            box = QHBoxLayout(container)
+            block = QWidget()
+            block.setObjectName("statBlock")
+            box = QVBoxLayout(block)
             box.setContentsMargins(0, 0, 0, 0)
-            box.setSpacing(5)
+            box.setSpacing(2)
             title_label = QLabel(title)
-            title_label.setStyleSheet(
-                f"QLabel {{ color: {ThemeManager.colors()[color_key]}; font-size: 10px;"
-                f" font-weight: bold; background: transparent; }}"
-            )
-            box.addWidget(title_label)
-            self.titles[key] = title_label
-            self.colors[key] = color_key
+            self._style_title(title_label, color_key)
             value_label = QLabel("--")
-            value_label.setStyleSheet(
-                f"QLabel {{ color: {ThemeManager.colors()['fg_light']}; font-size: 11px;"
-                f" font-weight: bold; background: transparent; }}"
-            )
+            value_label.setWordWrap(True)
+            value_label.setMinimumWidth(0)
+            self._style_value(value_label)
+            box.addWidget(title_label)
             box.addWidget(value_label)
-            layout.addWidget(container)
-            self.labels[key] = value_label
-        layout.addStretch()
+            row.addWidget(block, 1)
+            self.titles[key] = title_label
+            self.values[key] = value_label
+            if position < len(order) - 1:
+                divider = QFrame()
+                divider.setFrameShape(QFrame.VLine)
+                divider.setFixedWidth(1)
+                divider.setStyleSheet(
+                    f"QFrame {{ background-color: {ThemeManager.colors()['border']};"
+                    f" border: none; }}"
+                )
+                self.dividers.append(divider)
+                row.addWidget(divider)
+
+    @staticmethod
+    def _style_title(label, color_key: str):
+        from PyQt5.QtGui import QFont
+        font = QFont(ModernStyle.FONT_FAMILY, 9)
+        font.setBold(True)
+        font.setLetterSpacing(QFont.AbsoluteSpacing, 1.2)
+        label.setFont(font)
+        label.setStyleSheet(
+            f"QLabel {{ color: {ThemeManager.colors()[color_key]}; background: transparent; }}"
+        )
+
+    @staticmethod
+    def _style_value(label):
+        label.setStyleSheet(
+            f"QLabel {{ color: {ThemeManager.colors()['fg_light']}; font-size: 16px;"
+            f" font-weight: bold; background: transparent; }}"
+        )
 
     def restyle(self):
         c = ThemeManager.colors()
         for key, label in self.titles.items():
-            label.setStyleSheet(
-                f"QLabel {{ color: {c[self.colors[key]]}; font-size: 10px;"
-                f" font-weight: bold; background: transparent; }}"
-            )
-        for label in self.labels.values():
-            label.setStyleSheet(
-                f"QLabel {{ color: {c['fg_light']}; font-size: 11px;"
-                f" font-weight: bold; background: transparent; }}"
+            self._style_title(label, self.colors[key])
+        for label in self.values.values():
+            self._style_value(label)
+        for divider in self.dividers:
+            divider.setStyleSheet(
+                f"QFrame {{ background-color: {c['border']}; border: none; }}"
             )
 
     def update_stats(self, balance: str, spent: str, usage: str):
-        self.labels["balance"].setText(balance)
-        self.labels["spent"].setText(spent)
-        self.labels["usage"].setText(usage)
+        self.values["balance"].setText(balance)
+        self.values["spent"].setText(spent)
+        self.values["usage"].setText(usage)

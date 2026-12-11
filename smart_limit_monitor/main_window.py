@@ -183,8 +183,10 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(10, 8, 10, 6)
         layout.setSpacing(8)
 
+        self.stats_bar = StatsBar(self)
+        self.balance_label = self.stats_bar.values["balance"]
         layout.addWidget(self._build_header())
-        layout.addWidget(self._build_status_bar())
+        layout.addWidget(self.stats_bar.widget)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._scrollable(self._build_overview()), "Overview")
@@ -198,23 +200,30 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Ready")
 
     def _build_header(self) -> QWidget:
-        header = QWidget()
+        header = QFrame()
+        header.setObjectName("card")
         row = QHBoxLayout(header)
-        row.setContentsMargins(4, 4, 4, 0)
+        row.setContentsMargins(14, 8, 14, 8)
         row.setSpacing(12)
 
-        title = QLabel(f"<span style='font-size:18px; font-weight:bold;'>"
-                       f"{__app_name__}</span>")
-        title.setTextFormat(Qt.RichText)
-        row.addWidget(title)
-        row.addStretch(1)
-
-        self.balance_label = QLabel("--")
-        self.balance_label.setStyleSheet(
-            f"QLabel {{ color: {ThemeManager.colors()['accent_green']};"
-            f" font-size: 20px; font-weight: bold; background: transparent; }}"
+        box = QVBoxLayout()
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(2)
+        title = QLabel(__app_name__)
+        font = QFont(ModernStyle.FONT_FAMILY, 12)
+        font.setBold(True)
+        title.setFont(font)
+        title.setStyleSheet(
+            f"QLabel {{ color: {ThemeManager.colors()['fg_light']}; background: transparent; }}"
         )
-        row.addWidget(self.balance_label)
+        box.addWidget(title)
+        self.key_name_label = QLabel("No key")
+        self.key_name_label.setObjectName("muted")
+        self.key_name_label.setWordWrap(True)
+        self.key_name_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
+        box.addWidget(self.key_name_label)
+        row.addLayout(box, 1)
+
         self.status_badge = QLabel("LIVE")
         row.addWidget(self.status_badge)
         self.status_dot = QLabel()
@@ -223,15 +232,13 @@ class MainWindow(QMainWindow):
         row.addWidget(self.status_dot)
         self.status_label = QLabel("Waiting")
         self.status_label.setObjectName("muted")
-        row.addWidget(self.status_label)
+        self.status_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
+        row.addWidget(self.status_label, 1)
         return header
 
     def _build_status_bar(self):
         bar = QStatusBar()
         self.setStatusBar(bar)
-        self.stats_bar = StatsBar(self)
-        self.stats_bar.widget.setMinimumWidth(360)
-        bar.addPermanentWidget(self.stats_bar.widget)
         bar.showMessage("Ready", 3000)
         return bar
 
@@ -378,18 +385,14 @@ class MainWindow(QMainWindow):
             header_view.setSectionResizeMode(column, QHeaderView.ResizeToContents)
         layout.addWidget(self.history_table, 1)
 
-        self.history_note = QLabel("")
-        self.history_note.setObjectName("muted")
-        self.history_note.setWordWrap(True)
-        layout.addWidget(self.history_note)
-
-        hint = self._muted_label(
+        self.history_panel, self.history_note = self._info_panel("")
+        self.history_hint = self._info_label(
             "Difference is the change of the remaining balance between two polls. "
             "Negative values are spending, positive values are a limit reset or a top up. "
             "Records are approximate: they show the change between polls, not single requests."
         )
-        hint.setWordWrap(True)
-        layout.addWidget(hint)
+        self.history_panel.layout().addWidget(self.history_hint)
+        layout.addWidget(self.history_panel)
         return page
 
     def _build_statistics(self) -> QWidget:
@@ -463,17 +466,19 @@ class MainWindow(QMainWindow):
             grid.addWidget(caption, index, 0, Qt.AlignTop)
             grid.addWidget(value, index, 1, Qt.AlignTop)
 
-        note = self._info_label(
+        note_text = (
             f"The key is stored in {self._key_hint_path()} with mode 600. "
             "The response is read from https://routerai.ru/api/v1/key."
         )
+
+        note_panel, note_label = self._info_panel(note_text)
 
         inner = QWidget()
         inner_layout = QVBoxLayout(inner)
         inner_layout.setContentsMargins(0, 0, 0, 0)
         inner_layout.setSpacing(10)
         inner_layout.addWidget(card)
-        inner_layout.addWidget(note)
+        inner_layout.addWidget(note_panel)
         inner_layout.addStretch(1)
 
         scroll = QScrollArea()
@@ -962,7 +967,7 @@ class MainWindow(QMainWindow):
         self._refresh_status_bar()
         self._refresh_notice()
         if info is None:
-            for label in (self.balance_label, self.limit_value, self.spent_value, self.remaining_value):
+            for label in (self.limit_value, self.spent_value, self.remaining_value):
                 label.setText("--")
             self.usage_value.setText("--")
             self.usage_progress.setFormat("--")
@@ -974,11 +979,8 @@ class MainWindow(QMainWindow):
 
         if info.limit is None:
             self.limit_value.setText("Unlimited")
-            self.balance_label.setText("Unlimited")
         else:
             self.limit_value.setText(format_money(info.limit, True))
-            remaining = info.remaining if info.remaining is not None else max(info.limit - info.spent, 0.0)
-            self.balance_label.setText(format_money(remaining, True))
         self.spent_value.setText(format_money(info.spent, True))
         if info.remaining is not None:
             self.remaining_value.setText(format_money(info.remaining, True))
@@ -1016,10 +1018,6 @@ class MainWindow(QMainWindow):
     def _apply_theme_colors(self):
         c = ThemeManager.colors()
         self.status_dot.setStyleSheet(ThemeManager.dot_style(c["fg_medium"]))
-        self.balance_label.setStyleSheet(
-            f"QLabel {{ color: {c['accent_green']}; font-size: 20px;"
-            f" font-weight: bold; background: transparent; }}"
-        )
         for key, value in self._metric_values.items():
             value.setStyleSheet(
                 f"QLabel {{ color: {c['fg_light']}; font-size: 22px;"
@@ -1173,6 +1171,9 @@ class MainWindow(QMainWindow):
                 label.setText("--")
             return
         self.name_value.setText(info.name or "--")
+        self.key_name_label.setText(
+            f"{info.name} | {info.status}" if info.name else (info.status or "No key")
+        )
         self.key_status_value.setText(info.status or "--")
         self._paint_state(self.key_status_value, info.enabled)
         self.hash_value.setText(info.key_hash or "--")
