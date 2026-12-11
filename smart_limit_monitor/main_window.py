@@ -1213,6 +1213,8 @@ class MainWindow(QMainWindow):
         if info is None:
             lines.append(("No data received yet", "muted"))
         else:
+            if info.name:
+                lines.append((f"Key: {info.name} | {info.status or 'Unknown'}", "muted"))
             limit = info.limit
             remaining = info.remaining
             if remaining is None and limit is not None:
@@ -1236,12 +1238,6 @@ class MainWindow(QMainWindow):
                         "usage",
                     )
                 )
-            if info.usage_total is not None:
-                lines.append(
-                    (f"Total for the key: {format_money(info.usage_total, True)}", "muted")
-                )
-            if info.name:
-                lines.append((f"Key: {info.name} | {info.status or 'Unknown'}", "muted"))
             if info.reset_period:
                 lines.append((f"Reset: {humanize_period(info.reset_period)}", "muted"))
             if info.fetched_at:
@@ -1275,10 +1271,12 @@ class MainWindow(QMainWindow):
         if remaining is None and limit is not None:
             remaining = max(limit - info.spent, 0.0)
         if limit is None:
-            return f"Spent: {format_money(info.spent, True)}"
-        percent = info.usage_percent
-        suffix = "" if percent is None else f" ({format_percent(percent)} used)"
-        return f"Left: {format_money(remaining, True)} of {format_money(limit, True)}{suffix}"
+            return f"Limit: unlimited | Spent: {format_money(info.spent, True)}"
+        return (
+            f"Limit: {format_money(limit, True)}"
+            f" | Spent: {format_money(info.spent, True)}"
+            f" | Left: {format_money(remaining, True)}"
+        )
 
     def refresh_tooltip(self):
         self.tooltip_changed.emit(self.tooltip_summary())

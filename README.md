@@ -180,18 +180,18 @@ without a reset period is dropped after 24 hours.
 
 ```
 Smart Limit Monitor | LIVE
+Key: prod | Active
 Limit: 100₽ | Spent: 4.02₽ | Left: 95.98₽
 |==       | 4.0% used
-Total for the key: 37.50₽
-Key: prod | Active
 Reset: Monthly
 Updated: 10.10.2026 21:47:12
 Next poll in 47 s
 ```
 
-  `Limit` and `Spent` are `limit` and the spent value of the current reset period,
-  `Left` is `limit_remaining`, `Total for the key` is `usage` and accumulates over the whole
-  key lifetime. Missing fields are omitted, the last line shows the countdown to the next
+  The key name and status come right under the application name. `Limit` and `Spent` are
+  `limit` and the spent value of the current reset period, `Left` is `limit_remaining`.
+  The key lifetime total is not shown in the tooltip: it is in the Overview and Key tabs.
+  Missing fields are omitted, the last line shows the countdown to the next
   request or `Paused`, and a failed request appends `Error: <message>` while the last known
   values stay visible.
 - Starting a second instance shows a tray notification instead of a hidden warning; the running
@@ -203,7 +203,7 @@ Next poll in 47 s
 |---------|---------------------------------------------------------------------------------------------------------------------|
 | Title   | application name, bold                                                                                              |
 | Status  | `Monitoring`, `Paused`, `Connection error` or `Waiting for data`, bold, with a colored dot: green, amber, red, grey |
-| Balance | `Left: 82₽ of 100₽ (18.0% used)`, `Spent: 12₽` for an unlimited key, grey dot                                       |
+| Balance | `Limit: 100₽ | Spent: 4.02₽ | Left: 95.98₽`, `Limit: unlimited | Spent: 12₽` for an unlimited key, grey dot |
 | Polling | `Polling: next in 47 s` or `Polling: paused`                                                                        |
 
   Then `Show`, `Settings`, `Pause` or `Resume monitoring`, `Exit`. Menu text is disabled so it

@@ -51,8 +51,12 @@ def test_snapshot_updates_view(window):
     window.tooltip_changed.connect(tooltips.append)
     window.tooltip_balance_changed.connect(balances.append)
     window.refresh_tooltip()
-    assert balances[-1] == "Left: 95.98\u20bd of 100\u20bd (4.0% used)"
+    assert balances[-1] == (
+        "Limit: 100\u20bd | Spent: 4.02\u20bd | Left: 95.98\u20bd"
+    )
     text = tooltips[-1]
+    assert text.startswith("Key: k | Active")
+    assert "Total for the key" not in text
     assert "Limit: 100\u20bd" in text
     assert "Spent: 4.02\u20bd" in text
     assert "Left: 95.98\u20bd" in text
