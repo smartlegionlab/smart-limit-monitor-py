@@ -201,13 +201,18 @@ class HistoryTracker:
             if moment is None:
                 continue
             if moment.date() < today:
-                baseline = entry.monthly_spent
+                baseline = entry.spent
             elif moment.date() == today:
                 samples.append(entry)
         if not samples:
             return 0.0
-        start = baseline if baseline is not None else samples[0].monthly_spent
-        return max(0.0, round(samples[-1].monthly_spent - start, 4))
+        if baseline is None:
+            start = samples[0].spent
+        elif samples[0].spent < baseline:
+            start = 0.0
+        else:
+            start = baseline
+        return max(0.0, round(samples[-1].spent - start, 4))
 
     def statistics(self, now: Optional[datetime] = None) -> Dict[str, object]:
         now = now or datetime.now()

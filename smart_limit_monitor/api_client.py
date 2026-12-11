@@ -1,5 +1,5 @@
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
 
 import requests
@@ -55,6 +55,7 @@ class KeyInfo:
     reset_period: str = ""
     free_tier: bool = False
     fetched_at: str = ""
+    usage_daily: Optional[float] = None
     usage_monthly: Optional[float] = None
     usage_total: Optional[float] = None
     key_hash: str = ""
@@ -80,6 +81,10 @@ class KeyInfo:
     def enabled(self) -> bool:
         return self.status.lower() != "disabled"
 
+    @property
+    def daily_reset(self) -> bool:
+        return period_kind(self.reset_period) == "day"
+
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
@@ -101,6 +106,7 @@ class KeyInfo:
             reset_period=str(data.get("reset_period", "")),
             free_tier=bool(data.get("free_tier", False)),
             fetched_at=str(data.get("fetched_at", "")),
+            usage_daily=_optional_float(data.get("usage_daily")),
             usage_monthly=_optional_float(data.get("usage_monthly")),
             usage_total=_optional_float(data.get("usage_total")),
             key_hash=str(data.get("key_hash", "")),
@@ -133,6 +139,67 @@ def _as_text(value) -> str:
 
 def _wait_time(kind: str) -> int:
     return BACKOFF.get(kind, 120)
+
+
+def period_kind(reset_period: str) -> str:
+    period = (reset_period or "").lower()
+    if "daily" in period or "day" in period:
+        return "day"
+    if "weekly" in period or "week" in period:
+        return "week"
+    if "monthly" in period or "month" in period:
+        return "month"
+    if "yearly" in period or "annual" in period or "year" in period:
+        return "year"
+    return ""
+
+
+def _spent_for_period(
+    reset_period: str,
+    usage_daily: Optional[float],
+    usage_monthly: Optional[float],
+    usage_total: Optional[float],
+    limit: Optional[float],
+    remaining: Optional[float],
+) -> float:
+    balance_spent = None if limit is None or remaining is None else limit - remaining
+    kind = period_kind(reset_period)
+    if kind == "day":
+        order = (usage_daily, balance_spent)
+    elif kind == "week":
+        order = (balance_spent, usage_daily)
+    elif kind == "month":
+        order = (usage_monthly, balance_spent)
+    elif kind == "year":
+        order = (usage_total, balance_spent)
+    else:
+        order = (balance_spent, usage_daily, usage_monthly, usage_total)
+    for value in order:
+        if value is not None:
+            return round(max(0.0, float(value)), 4)
+    return 0.0
+
+
+def snapshot_is_current(info: Optional["KeyInfo"], now: Optional[datetime] = None) -> bool:
+    if info is None:
+        return False
+    try:
+        moment = datetime.fromisoformat(info.fetched_at)
+    except (TypeError, ValueError):
+        return False
+    now = now or datetime.now()
+    if moment > now + timedelta(minutes=5):
+        return False
+    kind = period_kind(info.reset_period)
+    if kind == "day":
+        return moment.date() == now.date()
+    if kind == "week":
+        return now - moment < timedelta(days=7)
+    if kind == "month":
+        return (moment.year, moment.month) == (now.year, now.month)
+    if kind == "year":
+        return moment.year == now.year
+    return now - moment < timedelta(hours=24)
 
 
 class ApiClient:
@@ -191,23 +258,22 @@ class ApiClient:
 
         limit = _optional_float(data.get("limit"))
         remaining = _optional_float(data.get("limit_remaining"))
+        usage_daily = _optional_float(data.get("usage_daily"))
         usage_monthly = _optional_float(data.get("usage_monthly"))
         usage_total = _optional_float(data.get("usage"))
-        if limit is None and remaining is None and usage_monthly is None and usage_total is None:
+        if (
+            limit is None
+            and remaining is None
+            and usage_daily is None
+            and usage_monthly is None
+            and usage_total is None
+        ):
             raise ApiError(API, "The response does not contain balance information.")
 
-        if usage_monthly is not None:
-            spent = usage_monthly
-        elif limit is not None and remaining is not None:
-            spent = max(0.0, limit - remaining)
-        elif usage_total is not None:
-            spent = usage_total
-        else:
-            spent = 0.0
-        if usage_monthly is None and limit is not None and remaining is not None:
-            spent = max(spent, max(0.0, limit - remaining))
-        spent = round(max(0.0, spent), 4)
-
+        reset_period = _as_text(data.get("limit_reset"))
+        spent = _spent_for_period(
+            reset_period, usage_daily, usage_monthly, usage_total, limit, remaining
+        )
         name = _as_text(data.get("name")) or _as_text(data.get("label")) or "API key"
         disabled = data.get("disabled")
         if disabled in (True, "true", 1, "1"):
@@ -225,10 +291,11 @@ class ApiClient:
             name=name,
             status=status_text,
             created_at=_as_text(data.get("created_at")),
-            reset_period=_as_text(data.get("limit_reset")),
+            reset_period=reset_period,
             free_tier=bool(data.get("is_free_tier", False)),
             fetched_at=datetime.now().isoformat(timespec="seconds"),
-            usage_monthly=usage_monthly if usage_monthly is not None else spent,
+            usage_daily=usage_daily,
+            usage_monthly=usage_monthly,
             usage_total=usage_total,
             key_hash=_as_text(data.get("hash")),
             updated_at=_as_text(data.get("updated_at")),

@@ -27,7 +27,7 @@ from PyQt5.QtWidgets import (
 
 from . import desktop_entry
 from . import icons
-from .api_client import ApiClient, KeyInfo
+from .api_client import ApiClient, KeyInfo, snapshot_is_current
 from .dialogs import about_dialog, help_dialog
 from .history_tracker import HistoryTracker
 from .meta import __app_name__
@@ -526,6 +526,8 @@ class MainWindow(QMainWindow):
         stored = state.get("fingerprint")
         if stored and stored != key_fingerprint(self._loader.cached):
             info = None
+        if not snapshot_is_current(info):
+            info = None
         if info is not None:
             self.last_info = info
         window = state.get("window")
@@ -917,7 +919,7 @@ class MainWindow(QMainWindow):
             self.limit_value.setText(format_money(info.limit, True))
             remaining = info.remaining if info.remaining is not None else max(info.limit - info.spent, 0.0)
             self.balance_label.setText(format_money(remaining, True))
-        self.spent_today_value.setText(format_money(self.tracker.spent_today(), True))
+        self.spent_today_value.setText(format_money(self._spent_today(info), True))
         if info.remaining is not None:
             self.remaining_value.setText(format_money(info.remaining, True))
         else:
@@ -967,14 +969,18 @@ class MainWindow(QMainWindow):
         )
         self._apply_pause_ui()
 
+    def _spent_today(self, info: Optional[KeyInfo]) -> float:
+        if info is not None and info.daily_reset:
+            return info.spent
+        return self.tracker.spent_today()
+
     def _refresh_notice(self):
         info = self.last_info
         if info is None or info.limit is None or info.remaining is None:
             return
-        reference = info.usage_monthly if info.usage_monthly is not None else info.spent
-        if reference < -0.004:
+        if info.remaining < -0.004:
             self._show_notice(
-                f"Alert: the key is over the monthly limit by "
+                f"Alert: the key is over the limit by "
                 f"{format_money(abs(info.remaining), True)}. Requests are blocked.",
                 "error",
             )

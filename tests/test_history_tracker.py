@@ -140,3 +140,12 @@ def test_switch_store_isolates_profiles(tmp_path):
     restored = HistoryTracker(HistoryStore(first_path), limit=10)
     assert len(restored) == 1
     assert restored.entries[-1].current == 90.0
+
+
+def test_spent_today_after_daily_reset(tmp_path):
+    tracker = HistoryTracker(HistoryStore(tmp_path / "h.json"), limit=10)
+    now = datetime(2026, 5, 10, 15, 0, 0)
+    tracker.add_sample(KeyInfo(limit=100, remaining=100, spent=40.0, reset_period="daily"),
+                       now - timedelta(days=1))
+    tracker.add_sample(KeyInfo(limit=100, remaining=82, spent=18.0, reset_period="daily"), now)
+    assert tracker.spent_today(now) == 18.0

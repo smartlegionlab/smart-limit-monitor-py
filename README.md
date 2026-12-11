@@ -111,29 +111,41 @@ override the directories, they are used by the tests.
 | Endpoint | `GET https://routerai.ru/api/v1/key`                       |
 | Header   | `Authorization: Bearer <key>`                              |
 | Timeout  | 5 seconds                                                  |
-| Spent    | `usage_monthly`, falling back to `limit - limit_remaining` |
+| Spent    | value of the current `limit_reset` period, see below        |
 
 Response fields according to the upstream schema:
 
-| Field                      | Use                                                 |
-|----------------------------|-----------------------------------------------------|
-| `usage`                    | total spent over the whole key lifetime             |
-| `usage_monthly`            | spent in the current month, used as the spent value |
-| `limit`                    | monthly spending limit                              |
-| `limit_remaining`          | remaining limit, shown as the balance               |
-| `limit_reset`              | limit reset period                                  |
-| `name`                     | key name                                            |
-| `hash`                     | key hash identifier                                 |
-| `disabled`                 | key state                                           |
-| `created_at`, `updated_at` | creation and last modification time                 |
+| Field                      | Use                                                          |
+|----------------------------|--------------------------------------------------------------|
+| `usage`                    | total spent over the whole key lifetime                      |
+| `usage_daily`              | spent in the current day                                     |
+| `usage_monthly`            | spent in the current month                                   |
+| `limit`                    | spending limit of the current period                         |
+| `limit_remaining`          | remaining limit, shown as the balance                        |
+| `limit_reset`              | limit reset period: `daily`, `weekly`, `monthly`, `yearly`   |
+| `name`                     | key name                                                     |
+| `hash`                     | key hash identifier                                          |
+| `disabled`                 | key state                                                    |
+| `created_at`, `updated_at` | creation and last modification time                          |
+
+The spent value follows `limit_reset`, so a daily key reports the spending of
+today and starts from zero after the reset:
+
+| `limit_reset`          | Spent source                                        |
+|------------------------|-----------------------------------------------------|
+| `daily`                | `usage_daily`, then `limit - limit_remaining`       |
+| `weekly`               | `limit - limit_remaining`, then `usage_daily`       |
+| `monthly`              | `usage_monthly`, then `limit - limit_remaining`     |
+| `yearly`, `annual`     | `usage`, then `limit - limit_remaining`             |
+| missing or unknown     | `limit - limit_remaining`, then `usage_daily`       |
 
 The balance is `limit_remaining`. A key without `limit` is treated as
 unlimited. The Key tab shows every field above, the history and the tooltip use
 `limit_remaining`.
 
-A positive difference in the history appears when the balance grows: the
-monthly limit reset, the key limit was raised or a payment was returned. Normal
-requests only decrease `limit_remaining`.
+A positive difference in the history appears when the balance grows: the limit
+reset, the key limit was raised or a payment was returned. Normal requests only
+decrease `limit_remaining`.
 
 ## Errors and backoff
 
@@ -147,6 +159,11 @@ requests only decrease `limit_remaining`.
 
 On error the last known values stay on screen, in the tray tooltip and in the
 status bar message. No history record is written for a failed request.
+
+The values stored in `state.json` are restored on start only while they belong
+to the current reset period: a snapshot taken on a previous day is dropped for a
+daily key, one taken in a previous month for a monthly key, and a snapshot
+without a reset period is dropped after 24 hours.
 
 ## Interface
 
@@ -172,7 +189,8 @@ Updated: 10.10.2026 21:47:12
 Next poll in 47 s
 ```
 
-  `Limit` and `Spent` are `limit` and `usage_monthly`, `Left` is `limit_remaining`.
+  `Limit` and `Spent` are `limit` and the spent value of the current reset period,
+  `Left` is `limit_remaining`.
   `This month` and `Total for the key` are `usage_monthly` and `usage`: the monthly figure resets
   with the limit, the total accumulates over the whole key lifetime. Missing fields are omitted, the last line shows the
   countdown to the next request or `Paused`, and a failed request appends `Error: <message>`

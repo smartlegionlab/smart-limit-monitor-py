@@ -6,7 +6,13 @@ from smart_limit_monitor import icons
 from smart_limit_monitor.api_client import KeyInfo
 from smart_limit_monitor.main_window import MainWindow
 from smart_limit_monitor.settings_dialog import CLEAR_KEY, KEEP_KEY, SET_KEY, SettingsDialog
-from smart_limit_monitor.storage import HistoryStore, KeyStore, Settings, SettingsStore
+from smart_limit_monitor.storage import (
+    HistoryStore,
+    KeyStore,
+    Settings,
+    SettingsStore,
+    StateStore,
+)
 from smart_limit_monitor.theme import ThemeManager
 from smart_limit_monitor.tray_icon import TrayIcon
 
@@ -173,3 +179,26 @@ def test_state_persistence(qt_app, isolated_dirs):
     second.shutdown()
     KeyStore().clear()
     HistoryStore().clear()
+
+
+def test_daily_key_shows_period_spent(window):
+    window._on_snapshot(KeyInfo(limit=100, remaining=100, spent=0.0, usage_daily=0.0,
+                                usage_monthly=43.0, reset_period="daily",
+                                fetched_at=datetime.now().isoformat()))
+    window._flush_pending()
+    assert window.spent_today_value.text() == "0\u20bd"
+    assert window.balance_label.text() == "100\u20bd"
+    assert window.usage_progress.value() == 0
+
+
+def test_stale_snapshot_is_dropped(qt_app, isolated_dirs):
+    ThemeManager.apply(qt_app, "dark")
+    info = KeyInfo(limit=100, remaining=40, spent=60.0, reset_period="daily",
+                   fetched_at="2026-01-01T10:00:00")
+    state = StateStore()
+    state.save({"paused": False, "last_snapshot": info.to_dict()})
+    window = MainWindow()
+    assert window.last_info is None
+    window._quitting = True
+    window.shutdown()
+    window.deleteLater()

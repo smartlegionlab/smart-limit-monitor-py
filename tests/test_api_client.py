@@ -1,6 +1,16 @@
+from datetime import datetime
+
 import pytest
 
-from smart_limit_monitor.api_client import AUTH, NO_KEY, RATE, ApiClient, ApiError, KeyInfo
+from smart_limit_monitor.api_client import (
+    AUTH,
+    NO_KEY,
+    RATE,
+    ApiClient,
+    ApiError,
+    KeyInfo,
+    snapshot_is_current,
+)
 
 
 class FakeResponse:
@@ -133,3 +143,82 @@ def test_unlimited_key():
     info = KeyInfo(limit=None, remaining=None, spent=2.0)
     assert info.unlimited is True
     assert info.usage_percent is None
+
+
+def test_fetch_daily_key_uses_usage_daily():
+    session = FakeSession(FakeResponse(200, {"data": {
+        "limit": 100,
+        "limit_remaining": 100,
+        "usage_daily": 0,
+        "usage_monthly": 43.0,
+        "usage": 512.0,
+        "limit_reset": "daily",
+        "name": "daily",
+    }}))
+    info = ApiClient(session).fetch("sk-1")
+    assert info.spent == pytest.approx(0.0)
+    assert info.usage_daily == pytest.approx(0.0)
+    assert info.usage_monthly == pytest.approx(43.0)
+    assert info.daily_reset is True
+    assert info.usage_percent == pytest.approx(0.0)
+
+
+def test_fetch_daily_key_falls_back_to_remaining():
+    session = FakeSession(FakeResponse(200, {"data": {
+        "limit": 100,
+        "limit_remaining": 88.5,
+        "limit_reset": "daily",
+    }}))
+    info = ApiClient(session).fetch("sk-1")
+    assert info.spent == pytest.approx(11.5)
+
+
+def test_fetch_monthly_key_ignores_daily_usage():
+    session = FakeSession(FakeResponse(200, {"data": {
+        "limit": 1000,
+        "limit_remaining": 987.25,
+        "usage_daily": 2.5,
+        "usage_monthly": 12.75,
+        "limit_reset": "monthly",
+    }}))
+    info = ApiClient(session).fetch("sk-1")
+    assert info.spent == pytest.approx(12.75)
+
+
+def test_fetch_unknown_period_prefers_remaining():
+    session = FakeSession(FakeResponse(200, {"data": {
+        "limit": 100,
+        "limit_remaining": 60,
+        "usage_monthly": 90.0,
+    }}))
+    info = ApiClient(session).fetch("sk-1")
+    assert info.spent == pytest.approx(40.0)
+
+
+def test_snapshot_is_current_for_daily_key():
+    today = datetime(2026, 5, 10, 23, 0, 0)
+    fresh = KeyInfo(limit=100, remaining=100, spent=0.0, reset_period="daily",
+                    fetched_at=datetime(2026, 5, 10, 8, 0, 0).isoformat())
+    stale = KeyInfo(limit=100, remaining=40, spent=60.0, reset_period="daily",
+                    fetched_at=datetime(2026, 5, 9, 20, 0, 0).isoformat())
+    assert snapshot_is_current(fresh, today) is True
+    assert snapshot_is_current(stale, today) is False
+    assert snapshot_is_current(None, today) is False
+
+
+def test_snapshot_is_current_without_period_expires():
+    now = datetime(2026, 5, 10, 12, 0, 0)
+    recent = KeyInfo(limit=100, remaining=90, spent=10.0,
+                     fetched_at=datetime(2026, 5, 10, 9, 0, 0).isoformat())
+    old = KeyInfo(limit=100, remaining=90, spent=10.0,
+                  fetched_at=datetime(2026, 5, 7, 9, 0, 0).isoformat())
+    assert snapshot_is_current(recent, now) is True
+    assert snapshot_is_current(old, now) is False
+
+
+def test_key_info_roundtrip_keeps_usage_daily():
+    info = KeyInfo(limit=100, remaining=100, spent=0.0, usage_daily=0.0,
+                   usage_monthly=43.0, reset_period="daily")
+    restored = KeyInfo.from_dict(info.to_dict())
+    assert restored == info
+    assert restored.usage_daily == pytest.approx(0.0)
