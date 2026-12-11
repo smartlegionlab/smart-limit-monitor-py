@@ -11,7 +11,7 @@ __author_url__ = "https://github.com/smartlegionlab"
 __repo_url__ = "https://github.com/smartlegionlab/smart-limit-monitor-py"
 __license_url__ = f"{__repo_url__}/blob/master/LICENSE"
 __readme_url__ = f"{__repo_url__}#readme"
-__site_url__ = "https://smartlegion.github.io/projects/smart-limit-monitor-py.html"
+__site_url__ = "https://smartlegionlab.github.io/projects/smart-limit-monitor-py.html"
 __description__ = "System tray monitor for the RouterAI API balance."
 
 

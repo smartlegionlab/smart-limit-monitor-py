@@ -1,6 +1,6 @@
 # Smart Limit Monitor
 
-[![Website](https://img.shields.io/badge/website-smartlegion.github.io-blue)](https://smartlegion.github.io/projects/smart-limit-monitor-py.html)
+[![Website](https://img.shields.io/badge/website-smartlegionlab.github.io-blue)](https://smartlegionlab.github.io/projects/smart-limit-monitor-py.html)
 [![Release](https://img.shields.io/github/v/release/smartlegionlab/smart-limit-monitor-py)](https://github.com/smartlegionlab/smart-limit-monitor-py/releases)
 [![Stars](https://img.shields.io/github/stars/smartlegionlab/smart-limit-monitor-py?style=flat)](https://github.com/smartlegionlab/smart-limit-monitor-py/stargazers)
 [![Forks](https://img.shields.io/github/forks/smartlegionlab/smart-limit-monitor-py?style=flat)](https://github.com/smartlegionlab/smart-limit-monitor-py/forks)
@@ -107,12 +107,12 @@ override the directories, they are used by the tests.
 
 ## API
 
-| Item     | Value                                                      |
-|----------|------------------------------------------------------------|
-| Endpoint | `GET https://routerai.ru/api/v1/key`                       |
-| Header   | `Authorization: Bearer <key>`                              |
-| Timeout  | 5 seconds                                                  |
-| Spent    | value of the current `limit_reset` period, see below        |
+| Item     | Value                                                        |
+|----------|--------------------------------------------------------------|
+| Endpoint | `GET https://routerai.ru/api/v1/key`                         |
+| Header   | `Authorization: Bearer <key>`                                |
+| Timeout  | 5 seconds                                                    |
+| Spent    | value of the current `limit_reset` period, see below         |
 
 Response fields according to the upstream schema:
 
@@ -150,13 +150,13 @@ decrease `limit_remaining`.
 
 ## Errors and backoff
 
-| Error  | Condition                          | Next request |
-|--------|------------------------------------|--------------|
-| no_key | no key stored                      | 300 s        |
+| Error  | Condition                                                      | Next request |
+|--------|----------------------------------------------------------------|--------------|
+| no_key | no key stored                                                  | 300 s        |
 | auth   | 401 or 403, the message carries the status and the server text | 300 s        |
-| rate   | 429                                | 300 s        |
-| net    | timeout or 5xx                     | 120 s        |
-| api    | invalid JSON or unexpected payload | 120 s        |
+| rate   | 429                                                            | 300 s        |
+| net    | timeout or 5xx                                                 | 120 s        |
+| api    | invalid JSON or unexpected payload                             | 120 s        |
 
 On error the last known values stay on screen, in the tray tooltip and in the
 status bar message. No history record is written for a failed request.
@@ -214,12 +214,12 @@ Next poll in 47 s
 The window opens at 1040x720 and can be reduced to 640x480. The version is shown
 in About only.
 
-| Section    | Content                                                                                                                                           |
-|------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| Section    | Content                                                                                                                                                                                             |
+|------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Overview   | limit, spent in the current reset period, remaining, usage percent with a progress bar, low balance and over limit notices, footer panel with the reset period, the update time and the total usage |
-| History    | time, previous balance, new balance, difference, Clear history, footer panel with the total observed in these records and the difference hint |
-| Statistics | today, last 7 days, last 30 days, total observed spending, footer panel with the record range and the server spent value                              |
-| Key        | key mask, name, status, short hash (`ab12...1234`), creation and update time, reset period, free tier, limit, spent in the current period, remaining, spent in total, last request, storage note |
+| History    | time, previous balance, new balance, difference, Clear history, footer panel with the total observed in these records and the difference hint                                                       |
+| Statistics | today, last 7 days, last 30 days, total observed spending, footer panel with the record range and the server spent value                                                                            |
+| Key        | key mask, name, status, short hash (`ab12...1234`), creation and update time, reset period, free tier, limit, spent in the current period, remaining, spent in total, last request, storage note    |
 
 The header of the window is a panel: the application name and the key name with its status stay on
 the left, the `LIVE` or `PAUSED` badge, the state dot and the connection state stay on the right.
@@ -306,7 +306,7 @@ Modal dialogs are not opened in tests.
 
 ## Links
 
-- Website: https://smartlegion.github.io/projects/smart-limit-monitor-py.html
+- Website: https://smartlegionlab.github.io/projects/smart-limit-monitor-py.html
 - Repository: https://github.com/smartlegionlab/smart-limit-monitor-py
 - Author: https://github.com/smartlegionlab
 - License: https://github.com/smartlegionlab/smart-limit-monitor-py/blob/master/LICENSE
