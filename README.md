@@ -21,7 +21,7 @@ API.
 
 ![Main](https://github.com/smartlegionlab/smart-limit-monitor-py/blob/master/data/images/smart-limit-monitor-py.png)
 
-![History](https://github.com/smartlegionlab/smart-limit-monitor-py/blob/master/data/images/smart-limit-monitor-py-history.png)
+![History](https://github.com/smartlegionlab/smart-limit-monitor-py/blob/master/data/images/smart-limit-monitor-history-py.png)
 
 
 ## Requirements
