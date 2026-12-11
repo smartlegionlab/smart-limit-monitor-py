@@ -54,6 +54,7 @@ from .utils import (
     format_timestamp,
     humanize_period,
     mask_key,
+    shorten_hash,
 )
 
 
@@ -220,20 +221,28 @@ class MainWindow(QMainWindow):
         self.key_name_label = QLabel("No key")
         self.key_name_label.setObjectName("muted")
         self.key_name_label.setWordWrap(True)
+        self.key_name_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.key_name_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
         box.addWidget(self.key_name_label)
         row.addLayout(box, 1)
+        row.addStretch(0)
 
+        status_box = QHBoxLayout()
+        status_box.setContentsMargins(0, 0, 0, 0)
+        status_box.setSpacing(8)
+        status_box.addStretch(1)
         self.status_badge = QLabel("LIVE")
-        row.addWidget(self.status_badge)
+        status_box.addWidget(self.status_badge)
         self.status_dot = QLabel()
         self.status_dot.setFixedSize(10, 10)
         self.status_dot.setStyleSheet(ThemeManager.dot_style(ThemeManager.colors()["fg_medium"]))
-        row.addWidget(self.status_dot)
+        status_box.addWidget(self.status_dot)
         self.status_label = QLabel("Waiting")
         self.status_label.setObjectName("muted")
-        self.status_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
-        row.addWidget(self.status_label, 1)
+        self.status_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.status_label.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+        status_box.addWidget(self.status_label)
+        row.addLayout(status_box)
         return header
 
     def _build_status_bar(self):
@@ -434,12 +443,13 @@ class MainWindow(QMainWindow):
 
         card = QFrame()
         card.setObjectName("card")
-        grid = QGridLayout(card)
-        grid.setContentsMargins(16, 12, 16, 12)
-        grid.setHorizontalSpacing(18)
-        grid.setVerticalSpacing(8)
-        grid.setColumnMinimumWidth(0, 160)
-        grid.setColumnStretch(1, 1)
+        card.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
+        form = QGridLayout(card)
+        form.setContentsMargins(16, 12, 16, 12)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(4)
+        form.setColumnMinimumWidth(0, 150)
+        form.setColumnStretch(1, 1)
         rows = (
             ("Key", "key_value"),
             ("Name", "name_value"),
@@ -459,34 +469,25 @@ class MainWindow(QMainWindow):
             caption = self._muted_label(label)
             caption.setWordWrap(True)
             caption.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+            caption.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
             value = QLabel("--")
             value.setWordWrap(True)
+            value.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+            value.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
             value.setTextInteractionFlags(Qt.TextSelectableByMouse)
             setattr(self, attribute, value)
-            grid.addWidget(caption, index, 0, Qt.AlignTop)
-            grid.addWidget(value, index, 1, Qt.AlignTop)
+            form.addWidget(caption, index, 0, Qt.AlignTop)
+            form.addWidget(value, index, 1, Qt.AlignTop)
 
         note_text = (
             f"The key is stored in {self._key_hint_path()} with mode 600. "
             "The response is read from https://routerai.ru/api/v1/key."
         )
-
         note_panel, note_label = self._info_panel(note_text)
 
-        inner = QWidget()
-        inner_layout = QVBoxLayout(inner)
-        inner_layout.setContentsMargins(0, 0, 0, 0)
-        inner_layout.setSpacing(10)
-        inner_layout.addWidget(card)
-        inner_layout.addWidget(note_panel)
-        inner_layout.addStretch(1)
-
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setWidget(inner)
-        layout.addWidget(scroll, 1)
+        layout.addWidget(card)
+        layout.addWidget(note_panel)
+        layout.addStretch(1)
         return page
 
     def _build_controls(self) -> QFrame:
@@ -1176,7 +1177,7 @@ class MainWindow(QMainWindow):
         )
         self.key_status_value.setText(info.status or "--")
         self._paint_state(self.key_status_value, info.enabled)
-        self.hash_value.setText(info.key_hash or "--")
+        self.hash_value.setText(shorten_hash(info.key_hash))
         self.created_value.setText(format_datetime_text(info.created_at))
         self.updated_value.setText(format_datetime_text(info.updated_at))
         self.reset_value.setText(humanize_period(info.reset_period))

@@ -46,6 +46,15 @@ def mask_key(key: str) -> str:
     return f"{prefix}-****{key[-4:]}"
 
 
+def shorten_hash(value: str) -> str:
+    text = (value or "").strip()
+    if not text:
+        return ""
+    if len(text) <= 10:
+        return text
+    return f"{text[:4]}...{text[-4:]}"
+
+
 def parse_timestamp(value: str) -> Optional[datetime]:
     if not value:
         return None

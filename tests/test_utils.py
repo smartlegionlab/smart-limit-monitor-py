@@ -44,3 +44,11 @@ def test_datetime_text():
 def test_period():
     assert humanize_period("monthly") == "Monthly"
     assert humanize_period("") == "--"
+
+
+def test_shorten_hash():
+    from smart_limit_monitor.utils import shorten_hash
+
+    assert shorten_hash("") == ""
+    assert shorten_hash("abc123") == "abc123"
+    assert shorten_hash("ab12cd34ef5678901234") == "ab12...1234"
