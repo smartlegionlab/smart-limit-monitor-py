@@ -203,7 +203,7 @@ Next poll in 47 s
 |---------|---------------------------------------------------------------------------------------------------------------------|
 | Title   | application name, bold                                                                                              |
 | Status  | `Monitoring`, `Paused`, `Connection error` or `Waiting for data`, bold, with a colored dot: green, amber, red, grey |
-| Balance | `Limit: 100₽ | Spent: 4.02₽ | Left: 95.98₽`, `Limit: unlimited | Spent: 12₽` for an unlimited key, grey dot |
+| Balance | `Limit: 100₽ \| Spent: 4.02₽ \| Left: 95.98₽`, `Limit: unlimited \| Spent: 12₽` for an unlimited key, grey dot      |
 | Polling | `Polling: next in 47 s` or `Polling: paused`                                                                        |
 
   Then `Show`, `Settings`, `Pause` or `Resume monitoring`, `Exit`. Menu text is disabled so it

@@ -101,10 +101,11 @@ status bar.
 | Close button | hide the window, monitoring continues |
 | File -> Exit | stop monitoring and quit |
 
-The tooltip shows the state, the key name and the balance, for example
-`Key: prod | Active` followed by `Limit: 100\u20bd | Spent: 4.02\u20bd | Left: 95.98\u20bd`. The tray icon is a badge with `ON`,
-`OFF`, `X` or `?` and the menu starts with the application name, the colored
-status, the same limit, spent and left line and the polling countdown.
+The tooltip shows the state on the first line, the key name with its status
+right under it and then the balance, for example `Key: prod | Active` followed
+by `Limit: 100\u20bd | Spent: 4.02\u20bd | Left: 95.98\u20bd`. The tray icon is a badge
+with `ON`, `OFF`, `X` or `?` and the menu starts with the application name, the
+colored status, the same limit, spent and left line and the polling countdown.
 
 ## Storage
 
