@@ -222,10 +222,10 @@ def test_statistics_split_observed_and_server(window):
     observed = window.statistics_note.text()
     assert "registered" not in observed.lower()
     assert "top ups" not in observed.lower()
-    assert "Observed" in observed or "No records" in observed
+    assert "Window" in observed or "No records" in observed or "Single record" in observed
 
 
-def test_history_note_reports_observed_total(window):
+def test_history_note_reports_window_and_rate(window):
     window._on_snapshot(KeyInfo(limit=100, remaining=90.0, spent=10.0, reset_period="daily",
                                 fetched_at=datetime.now().isoformat()))
     window._flush_pending()
@@ -233,8 +233,25 @@ def test_history_note_reports_observed_total(window):
                                 fetched_at=datetime.now().isoformat()))
     window._flush_pending()
     note = window.history_note.text()
-    assert "Observed spending" in note
+    assert "Window:" in note
+    assert "spent in the window" in note
     assert "5\u20bd" in note
+    assert "per minute" in note and "per hour" in note
+    assert "Observed spending" not in note
+
+
+def test_statistics_cards_shrink_to_single_record(window):
+    window._on_snapshot(KeyInfo(limit=100, remaining=90.0, spent=10.0, reset_period="daily",
+                                fetched_at=datetime.now().isoformat()))
+    window._flush_pending()
+    assert window.spent_in_window_value.text() == "0\u20bd"
+    assert window.per_minute_value.text() == "--"
+    assert window.per_hour_value.text() == "--"
+    window._on_snapshot(KeyInfo(limit=100, remaining=85.0, spent=15.0, reset_period="daily",
+                                fetched_at=datetime.now().isoformat()))
+    window._flush_pending()
+    assert window.spent_in_window_value.text() == "5\u20bd"
+    assert window.covered_value.text() != "--"
 
 
 def test_stale_snapshot_is_dropped(qt_app, isolated_dirs):

@@ -2,7 +2,7 @@
 # License: BSD 3-Clause, see LICENSE file.
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Dict, List, Optional
 
 from .storage import HistoryStore
@@ -198,15 +198,8 @@ class HistoryTracker:
                 total += -entry.difference
         return round(total, 4)
 
-    def statistics(self, now: Optional[datetime] = None) -> Dict[str, object]:
-        now = now or datetime.now()
-        day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        week_start = day_start - timedelta(days=6)
-        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        total_spent = 0.0
-        day_spent = 0.0
-        week_spent = 0.0
-        month_spent = 0.0
+    def statistics(self) -> Dict[str, object]:
+        spent = 0.0
         events = 0
         first: Optional[datetime] = None
         last: Optional[datetime] = None
@@ -220,22 +213,18 @@ class HistoryTracker:
                 last = moment
             if entry.difference >= 0:
                 continue
-            spent = -entry.difference
             events += 1
-            total_spent += spent
-            if moment >= day_start:
-                day_spent += spent
-            if moment >= week_start:
-                week_spent += spent
-            if moment >= month_start:
-                month_spent += spent
+            spent += -entry.difference
+        window = 0.0
+        if first is not None and last is not None:
+            window = max(0.0, (last - first).total_seconds())
         return {
             "records": len(self._entries),
             "events": events,
-            "total_spent": round(total_spent, 4),
-            "day_spent": round(day_spent, 4),
-            "week_spent": round(week_spent, 4),
-            "month_spent": round(month_spent, 4),
+            "spent": round(spent, 4),
             "first": first,
             "last": last,
+            "window_seconds": window,
+            "per_minute": round(spent / (window / 60.0), 4) if window > 0 else None,
+            "per_hour": round(spent / (window / 3600.0), 4) if window > 0 else None,
         }

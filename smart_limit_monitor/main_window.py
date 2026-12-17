@@ -1,7 +1,6 @@
 # Copyright (c) 2026, Alexander Suvorov. All rights reserved.
 # License: BSD 3-Clause, see LICENSE file.
 
-import math
 from typing import Optional
 
 from PyQt5.QtCore import QSize, QTimer, Qt, pyqtSignal
@@ -50,8 +49,10 @@ from .utils import (
     format_datetime_text,
     format_money,
     format_percent,
+    format_rate,
     format_signed_money,
     format_timestamp,
+    humanize_duration,
     humanize_period,
     mask_key,
     shorten_hash,
@@ -67,13 +68,6 @@ STATE_LABELS = {
 }
 HISTORY_HEADERS = ("Time", "Previous", "Current", "Difference")
 DEFER_REFRESH_MS = 5000
-USAGE_BAR_WIDTH = 10
-
-
-def _usage_bar(ratio: float, width: int = USAGE_BAR_WIDTH) -> str:
-    value = max(0.0, min(1.0, ratio))
-    filled = int(math.floor(value * width + 0.5))
-    return "|" + "\u2588" * filled + "\u00b7" * (width - filled) + "|"
 
 
 def _usage_color(percent: Optional[float]) -> str:
@@ -398,7 +392,8 @@ class MainWindow(QMainWindow):
         self.history_hint = self._info_label(
             "Difference is the change of the remaining balance between two polls. "
             "Negative values are spending, positive values are a limit reset or a top up. "
-            "Records are approximate: they show the change between polls, not single requests."
+            "Records are approximate: they show the change between polls, not single requests. "
+            "The window and the averages below cover this table only."
         )
         self.history_panel.layout().addWidget(self.history_hint)
         layout.addWidget(self.history_panel)
@@ -415,10 +410,10 @@ class MainWindow(QMainWindow):
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(10)
-        grid.addWidget(self._metric_card("TODAY", "accent_green"), 0, 0)
-        grid.addWidget(self._metric_card("LAST 7 DAYS", "accent_blue"), 0, 1)
-        grid.addWidget(self._metric_card("LAST 30 DAYS", "accent_purple"), 1, 0)
-        grid.addWidget(self._metric_card("TOTAL OBSERVED", "accent_yellow"), 1, 1)
+        grid.addWidget(self._metric_card("COVERED", "accent_green"), 0, 0)
+        grid.addWidget(self._metric_card("SPENT IN WINDOW", "accent_blue"), 0, 1)
+        grid.addWidget(self._metric_card("PER MINUTE", "accent_purple"), 1, 0)
+        grid.addWidget(self._metric_card("PER HOUR", "accent_yellow"), 1, 1)
         layout.addLayout(grid)
 
         layout.addStretch(1)
@@ -1112,32 +1107,75 @@ class MainWindow(QMainWindow):
                 self.history_table.setItem(row, column, item)
         self.history_count.setText(f"{len(entries)} records")
         self.clear_history_button.setEnabled(bool(entries))
-        stats = self.tracker.statistics()
-        self.history_note.setText(
-            f"Observed spending in these records: {format_money(stats['total_spent'], True)} "
-            f"over {stats['events']} balance changes. "
-            "Spending grows while the app runs; gaps are not recorded."
-        )
+        self.history_note.setText(self._history_note_text(self.tracker.statistics()))
 
     def refresh_statistics(self):
         stats = self.tracker.statistics()
-        self.today_value.setText(format_money(stats["day_spent"], True))
-        self.last_7_days_value.setText(format_money(stats["week_spent"], True))
-        self.last_30_days_value.setText(format_money(stats["month_spent"], True))
-        self.total_observed_value.setText(format_money(stats["total_spent"], True))
+        records = stats["records"]
+        self.covered_value.setText(
+            humanize_duration(stats["window_seconds"]) if records else "--"
+        )
+        self.spent_in_window_value.setText(
+            format_money(stats["spent"], True) if records else "--"
+        )
+        self.per_minute_value.setText(format_rate(stats["per_minute"]))
+        self.per_hour_value.setText(format_rate(stats["per_hour"]))
         self.statistics_note.setTextFormat(Qt.PlainText)
         self.statistics_note.setText(self._statistics_observed_text(stats))
         self.statistics_api_note.setText(self._statistics_server_text())
 
     @staticmethod
-    def _statistics_observed_text(stats: dict) -> str:
-        if not stats["records"]:
-            return "No records yet. Spending appears here after the second poll with a changed balance."
-        first = stats["first"].strftime("%d.%m.%Y %H:%M") if stats["first"] else "--"
-        last = stats["last"].strftime("%d.%m.%Y %H:%M") if stats["last"] else "--"
+    def _moment_text(moment) -> str:
+        if moment is None:
+            return "--"
+        return moment.strftime("%d.%m.%Y %H:%M")
+
+    @classmethod
+    def _window_text(cls, stats: dict) -> str:
         return (
-            f"Observed: {stats['events']} balance changes in {stats['records']} records, "
-            f"from {first} to {last}. Values are the sum of balance decreases between polls."
+            f"{cls._moment_text(stats['first'])} - {cls._moment_text(stats['last'])}"
+            f" ({humanize_duration(stats['window_seconds'])})"
+        )
+
+    @classmethod
+    def _history_note_text(cls, stats: dict) -> str:
+        records = stats["records"]
+        if not records:
+            return (
+                "No records yet. A record is written when the remaining balance changes "
+                "between two polls."
+            )
+        if records < 2:
+            return (
+                f"Single record at {cls._moment_text(stats['first'])}: "
+                "there is nothing to compare yet."
+            )
+        return (
+            f"Window: {cls._window_text(stats)}"
+            f" | {records} records, {stats['events']} balance changes"
+            f" | spent in the window: {format_money(stats['spent'], True)}\n"
+            f"Average over the window: {format_rate(stats['per_minute'])} per minute,"
+            f" {format_rate(stats['per_hour'])} per hour."
+        )
+
+    @classmethod
+    def _statistics_observed_text(cls, stats: dict) -> str:
+        records = stats["records"]
+        if not records:
+            return (
+                "No records yet. The window and the averages appear after the second poll "
+                "with a changed balance."
+            )
+        if records < 2:
+            return (
+                f"Single record at {cls._moment_text(stats['first'])}: "
+                "the window and the averages appear after the second record."
+            )
+        return (
+            f"Window: {cls._window_text(stats)}, {records} records,"
+            f" {stats['events']} balance changes."
+            " The values cover only what the application observed while running:"
+            " gaps, paused monitoring and cleared history are not counted."
         )
 
     def _statistics_server_text(self) -> str:
@@ -1234,7 +1272,7 @@ class MainWindow(QMainWindow):
             if percent is not None:
                 lines.append(
                     (
-                        f"{_usage_bar(percent / 100.0)} {format_percent(percent)} used",
+                        f"Usage: {format_percent(percent)} of the limit used",
                         "usage",
                     )
                 )

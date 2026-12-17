@@ -182,7 +182,7 @@ without a reset period is dropped after 24 hours.
 Smart Limit Monitor | LIVE
 Key: prod | Active
 Limit: 100₽ | Spent: 4.02₽ | Left: 95.98₽
-|==       | 4.0% used
+Usage: 4.0% of the limit used
 Reset: Monthly
 Updated: 10.10.2026 21:47:12
 Next poll in 47 s
@@ -217,8 +217,8 @@ in About only.
 | Section    | Content                                                                                                                                                                                             |
 |------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Overview   | limit, spent in the current reset period, remaining, usage percent with a progress bar, low balance and over limit notices, footer panel with the reset period, the update time and the total usage |
-| History    | time, previous balance, new balance, difference, Clear history, footer panel with the total observed in these records and the difference hint                                                       |
-| Statistics | today, last 7 days, last 30 days, total observed spending, footer panel with the record range and the server spent value                                                                            |
+| History    | time, previous balance, new balance, difference, Clear history, footer panel with the covered window, the number of records and balance changes, the spent amount inside the window and the average per minute and per hour |
+| Statistics | covered window, spent inside the window, average per minute, average per hour, footer panel with the window range and the server spent value                                    |
 | Key        | key mask, name, status, short hash (`ab12...1234`), creation and update time, reset period, free tier, limit, spent in the current period, remaining, spent in total, last request, storage note    |
 
 The header of the window is a panel: the application name and the key name with its status stay on
@@ -246,6 +246,16 @@ requests. Recording behaviour is selected in Settings:
 
 `Minimum gap` skips records that arrive sooner than the configured number of
 minutes after the previous one; `every change` disables the filter.
+
+History and statistics describe only what the application recorded itself, they are
+never derived from the values returned by the API. The covered window is the
+span between the oldest and the newest stored record, the spent amount is the
+sum of the balance decreases inside this window, and the averages are the
+spent amount divided by the window length. Calendar day, week and month sums
+are not shown: they would silently mix the observed records with the time the
+application was closed, and clearing the history would keep the totals wrong.
+A shortened or cleared history therefore produces a shorter window instead of a
+wrong daily total.
 
 History is stored per API key in
 `~/.cache/smart-limit-monitor/profiles/<sha256 prefix>/history.json`. Changing or

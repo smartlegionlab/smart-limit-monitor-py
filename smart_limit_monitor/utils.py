@@ -36,6 +36,41 @@ def format_percent(value: Optional[float]) -> str:
     return f"{value:.1f}%"
 
 
+def format_rate(value: Optional[float], currency: bool = True) -> str:
+    if value is None:
+        return "--"
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "--"
+    if number == int(number):
+        text = f"{int(number)}"
+    else:
+        text = f"{number:.3f}".rstrip("0").rstrip(".")
+    return f"{text}\u20bd" if currency else text
+
+
+def humanize_duration(seconds: Optional[float]) -> str:
+    if seconds is None:
+        return "--"
+    try:
+        total = int(round(float(seconds)))
+    except (TypeError, ValueError):
+        return "--"
+    if total < 0:
+        return "--"
+    if total < 60:
+        return f"{total} s"
+    minutes = total // 60
+    if minutes < 60:
+        return f"{minutes} min"
+    hours, rest_minutes = divmod(minutes, 60)
+    if hours < 24:
+        return f"{hours} h {rest_minutes} min" if rest_minutes else f"{hours} h"
+    days, rest_hours = divmod(hours, 24)
+    return f"{days} d {rest_hours} h" if rest_hours else f"{days} d"
+
+
 def mask_key(key: str) -> str:
     key = (key or "").strip()
     if not key:

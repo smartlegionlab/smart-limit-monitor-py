@@ -3,6 +3,8 @@
 
 from datetime import datetime, timedelta
 
+import pytest
+
 from smart_limit_monitor.api_client import KeyInfo
 from smart_limit_monitor.history_tracker import HistoryTracker
 from smart_limit_monitor.storage import HistoryStore
@@ -43,7 +45,7 @@ def test_limit_trimming(tmp_path):
     assert [entry.current for entry in tracker.entries] == [94.0, 92.0, 90.0]
 
 
-def test_statistics_and_today(tmp_path):
+def test_statistics_cover_the_recorded_window(tmp_path):
     tracker = HistoryTracker(HistoryStore(tmp_path / "h.json"), limit=100)
     now = datetime(2026, 5, 10, 15, 0, 0)
     tracker.add_sample(make_info(150), now - timedelta(days=20))
@@ -52,13 +54,15 @@ def test_statistics_and_today(tmp_path):
     tracker.add_sample(make_info(120), now - timedelta(days=1))
     tracker.add_sample(make_info(118), now - timedelta(hours=2))
     tracker.add_sample(make_info(117), now)
-    stats = tracker.statistics(now)
+    stats = tracker.statistics()
     assert stats["records"] == 6
     assert stats["events"] == 4
-    assert stats["total_spent"] == 63.0
-    assert stats["day_spent"] == 3.0
-    assert stats["week_spent"] == 13.0
-    assert stats["month_spent"] == 13.0
+    assert stats["spent"] == 63.0
+    assert stats["first"] == now - timedelta(days=20)
+    assert stats["last"] == now
+    assert stats["window_seconds"] == pytest.approx(20 * 86400)
+    assert stats["per_minute"] == pytest.approx(round(63.0 / (20 * 1440), 4))
+    assert stats["per_hour"] == pytest.approx(round(63.0 / (20 * 24), 4))
 
 
 def test_spend_since(tmp_path):
@@ -153,6 +157,16 @@ def test_statistics_ignore_top_ups(tmp_path):
     tracker.add_sample(KeyInfo(limit=100, remaining=100, spent=40.0, reset_period="daily"),
                        now - timedelta(days=1))
     tracker.add_sample(KeyInfo(limit=100, remaining=82, spent=18.0, reset_period="daily"), now)
-    stats = tracker.statistics(now)
-    assert stats["total_spent"] == 18.0
-    assert stats["day_spent"] == 18.0
+    stats = tracker.statistics()
+    assert stats["spent"] == 18.0
+    assert stats["per_hour"] == 0.75
+
+
+def test_statistics_of_single_record_have_no_rate(tmp_path):
+    tracker = HistoryTracker(HistoryStore(tmp_path / "h.json"), limit=10)
+    tracker.add_sample(make_info(90), datetime(2026, 5, 10, 15, 0, 0))
+    stats = tracker.statistics()
+    assert stats["records"] == 1
+    assert stats["spent"] == 0.0
+    assert stats["window_seconds"] == 0.0
+    assert stats["per_minute"] is None and stats["per_hour"] is None

@@ -57,8 +57,8 @@ of the limit in percent.
 | Tab | Content |
 |-----|---------|
 | Overview | limit, spent in the current period, remaining balance, usage percent with a progress bar, notices, footer with the reset period, the update time and the total usage |
-| History | time, previous balance, new balance, difference, total observed in these records |
-| Statistics | spending today, over the last 7 and 30 days, in total, server figures |
+| History | time, previous balance, new balance, difference, total observed in these records, averages |
+| Statistics | covered window, spending inside the window and the average per minute and per hour, server figures |
 | Key | key mask, name, status, short hash, created, updated, reset period, free tier, limit, spent in the current period, remaining, spent in total, last request |
 
 ## Spending period
@@ -69,7 +69,11 @@ The application does not mix calendar months with the period of the key.
 
 History and statistics are built from balance changes observed at each poll.
 They are approximate: a record is the change between two polls, not a single
-request, and nothing is recorded while the application is closed.
+request, and nothing is recorded while the application is closed. The covered
+window is the span between the oldest and the newest stored record, the spent
+amount is the sum of the balance decreases inside it, and the averages are the
+spent amount divided by the window length. Calendar day, week and month sums
+are not shown: after clearing the history they would be wrong.
 
 ## Control panel
 
